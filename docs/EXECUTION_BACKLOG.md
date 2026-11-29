@@ -35,6 +35,10 @@ All owners remain **unassigned**; Codex implemented changes without assigning te
 
 ## Next commands
 
+### 2026-11-29 nightly test (URL de-duplication contract)
+
+- P1-05: LOCAL_SEARCH_CONTRACT.md lists the exact URL de-duplication rules, but only a few were tested (lower-case host, port 443, fragment, query identity). Added `ResultMergerTest` (8 cases, synthetic `.example` URLs, no network) covering each clause: the first candidate and the original order are kept; scheme/host are lower-cased but path case is kept; only the scheme's own default port is removed (`http:80`, `https:443`, while `https:8443` and `http:443` stay); fragments are dropped, dot segments and an empty root path are normalized; trailing slashes, percent encoding (`%2F` vs `/`) and query order are preserved; HTTP vs HTTPS and tracking parameters are not treated as equal; surrounding whitespace is trimmed; relative demo URLs and non-HTTP URLs keep exact identity. All cases passed against the existing code, so no behavior changed. 224 local tests pass (`clean verify`).
+
 ### 2026-11-29 nightly fix (source-neutral page wording)
 
 - P3-05 / P2-04: the search page claimed a fixed source regardless of mode. While loading it always said "正在搜尋本地索引…", and the footer's 「關於搜尋資料」 panel always said "網頁結果目前使用本地索引", even with `--search.web.provider=brave-fixture`, where queries without a local match return Brave fake-data pages. The loading line now says "正在搜尋…" and the footer says the actual source is given by the collection message above it and each result's source label (both already mode-specific). Wording-only front-end change; no API change. 216 local tests pass (`clean verify`), unchanged by this edit. NOT browser-verified (the preview server was not started in the nightly run).
