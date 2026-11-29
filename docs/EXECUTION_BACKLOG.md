@@ -35,6 +35,10 @@ All owners remain **unassigned**; Codex implemented changes without assigning te
 
 ## Next commands
 
+### 2026-11-29 nightly fix (source-neutral page wording)
+
+- P3-05 / P2-04: the search page claimed a fixed source regardless of mode. While loading it always said "正在搜尋本地索引…", and the footer's 「關於搜尋資料」 panel always said "網頁結果目前使用本地索引", even with `--search.web.provider=brave-fixture`, where queries without a local match return Brave fake-data pages. The loading line now says "正在搜尋…" and the footer says the actual source is given by the collection message above it and each result's source label (both already mode-specific). Wording-only front-end change; no API change. 216 local tests pass (`clean verify`), unchanged by this edit. NOT browser-verified (the preview server was not started in the nightly run).
+
 ### 2026-11-27 nightly test (search parameters)
 
 - P1-07: LOCAL_SEARCH_CONTRACT.md promises that `/api/search` clamps `limit` to 1–50 in the controller, defaults to 10, treats an omitted category as All and rejects unknown categories / non-integer limits with HTTP 400, but only the service-level clamp and two 400 cases were tested. Added `SearchControllerTest` (15 cases) against a recording service, no index or network: default call is `("", 10, All)`; 0, -5 and `Integer.MIN_VALUE` become 1, 51 and `Integer.MAX_VALUE` become 50; an empty `category=` means All; the exact enum name is passed through; `abc`, `1.5`, `2147483648`, lower-case `professional_review` and `UNKNOWN` return 400 without calling the service. Test-only change; no behavior changed. 216 local tests pass (`clean verify`).

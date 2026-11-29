@@ -114,7 +114,7 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
   document.body.classList.add('has-searched');
   if (refreshMetadata) loadSeries(query);
   results.setAttribute('aria-busy', 'true');
-  status.textContent = '正在搜尋本地索引…';
+  status.textContent = '正在搜尋…';
   const params = new URLSearchParams({ q: query, limit: '10' });
   if (category) params.set('category', category);
   try {
