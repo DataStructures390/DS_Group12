@@ -21,8 +21,8 @@ AI 在寫任何程式之前，必須完整讀過本文件、`docs/STATUS.md`（�
 
 | 代號 | 負責範圍 | 組員 | GitHub 帳號 |
 | --- | --- | --- | --- |
-| A | **整合與合併**、Brave 與 AI 付費服務開通（唯一持有金鑰）與基礎搭建、網頁結果混入各模式、PTT／Dcard 覆蓋實測、課程規準確認 | Allison（劉芊禕） | jl09dev |
-| B | 多語影集別名資料與查詢擴展：熱門影集的繁中／簡中／日／韓名稱、別名匯入、跨語言辨識 | 待填 | 待填 |
+| A | **整合與合併**、外部服務開通與基礎搭建（Tavily 主要搜尋、Brave 備用、Gemini、TMDB 演員資料；唯一持有金鑰）、網頁結果混入各模式、PTT／Dcard 覆蓋實測、課程規準確認 | Allison（劉芊禕） | jl09dev |
+| B | 認出使用者在找什麼：30 部熱門影集的多語別名、跨語言辨識、搜尋演員名字列出參演影集 | 待填 | 待填 |
 | C | 搜尋補救流程：範圍過濾、多階段補救、AI 建議的品質與驗證、（課程要求時）網站樹與 BFS | 待填 | 待填 |
 | D | 評估、介面與期末文件：測試題庫與 Precision@5、網頁介面改善、報告、類別圖、簡報與 demo 腳本 | 待填 | 待填 |
 
@@ -70,12 +70,12 @@ AI 在寫任何程式之前，必須完整讀過本文件、`docs/STATUS.md`（�
 | `pom.xml`、`mvnw`、`mvnw.cmd`、`.mvn/`、`.gitignore`、`.env.example`、`src/main/resources/application.properties` | A |
 | `TvSearchApplication.java`、`controller/`、`model/`、`ranking/`、`indexing/` | A |
 | `service/SearchService.java`、`service/DefaultSearchService.java`、`service/SearchResponse.java` | A |
-| 新資料夾 `ai/`（真實 AI 連線） | A |
+| 新資料夾 `ai/`（真實 AI 連線）、`sources/` 中的 `Tavily*`、`PersonCreditsSource`、`TmdbPersonCreditsSource`、`FixturePersonCreditsSource` | A |
 | `sources/` 中的 `WebSearchClient`、`WebSearchConfiguration`、`NoOpWebSearchClient`、`Brave*`、`FixtureBraveTransport`、`Tmdb*`、`HttpTmdbClient`、`NoOpTmdbClient`、`Curated*`、`Local*`、`SqliteMetadataRepository`、`Metadata*Command` | A |
 | `src/main/resources/db/`、`src/main/resources/data/curated-*.json`、`src/main/resources/data/brave-fixture.json` | A |
 | `query/`（`QueryProcessor`、`KeywordExpander`） | B |
 | `sources/Popular*.java`、`sources/VerifiedSeriesResolver.java` | B |
-| 新資料夾 `alias/`、`src/main/resources/data/aliases/`、`docs/aliases/` | B |
+| 新資料夾 `alias/`、`person/`、`src/main/resources/data/aliases/`、`docs/aliases/` | B |
 | `service/AiFallbackService.java`、新資料夾 `fallback/`、`sitetree/` | C |
 | `docs/fallback/` | C |
 | `src/main/resources/static/`（網頁介面） | D |
@@ -97,7 +97,7 @@ AI 在寫任何程式之前，必須完整讀過本文件、`docs/STATUS.md`（�
 - **測試一律用假資料**：自動測試不連網路。假資料網址用保留網域 `.example`，標題以「[假資料]」開頭（照 `brave-fixture.json` 的做法）。
 - **不爬 PTT、Dcard 或任何網站**；遇到 403、登入或 CAPTCHA 不要繞過。網頁內容只能透過已授權的搜尋 API 取得。
 - **TMDB 熱門 500 部資料庫**（`data/tmdb-popular.sqlite`）只存在各自電腦，不提交、不互相傳檔。需要時用自己的 TMDB 金鑰、自己同意 TMDB 條款後在本機匯入；資料期限到 2027-05-16。
-- **付費服務**：Brave 搜尋與 AI API 由 A 申請、只存在 A 的電腦，並在服務後台設定每月上限。B、C、D 不申請、不使用、不索取金鑰，一律用假實作開發。整組總預算 NT$300–1,000 是規劃上限，不是已核准的支出。
+- **外部服務**：Tavily、Brave、Gemini 與 TMDB 由 A 申請、只存在 A 的電腦，並在服務後台設定每月上限。B、C、D 不申請、不使用、不索取金鑰，一律用假實作開發。整組總預算 NT$300–1,000 是規劃上限，不是已核准的支出。
 - **AI 補救的規則**：辨識不到影集時才呼叫 AI，每次搜尋最多 1 次；AI 只能提供候選影集名稱或關鍵字，系統必須重新搜尋確認，確認到的才以「可能是：○○（AI 推測）」顯示，並與正式結果分開。
 - 各服務的金鑰只放在執行程序的環境變數；需要的變數名稱寫進 `.env.example`（只放名稱、不放值，由 A 維護）。
 

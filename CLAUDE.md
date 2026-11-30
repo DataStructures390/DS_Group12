@@ -7,7 +7,8 @@
 ## 技術
 - Java 17 以上、Spring Boot 3.5、Maven Wrapper（Windows 用 `.\mvnw.cmd`）、JUnit
 - SQLite（影集、別名、文件）＋自建倒排索引（HashMap／HashSet）＋PriorityQueue Top-K 排名
-- TMDB 辨識影集；Brave 網頁搜尋目前只有假資料版；AI 補救尚未實作
+- TMDB 辨識影集與演員作品；網頁搜尋以 Tavily 為主、Brave 備用；Gemini 只提供補救用的候選劇名
+- 金鑰只在 A 的電腦；組員開發一律用假資料（`*-fixture`）
 - 前端是 `src/main/resources/static/` 的原生 HTML／CSS／JS
 
 ## 常用指令
