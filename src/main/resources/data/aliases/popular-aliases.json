@@ -13,5 +13,21 @@
   {"tmdbTvId": 70523, "language": "zh-Hant", "alias": "闇", "source": "https://zh.wikipedia.org/zh-tw/闇", "checkedAt": "2026-11-04", "status": "VERIFIED"},
   {"tmdbTvId": 70523, "language": "zh-Hans", "alias": "暗黑", "source": "https://zh.wikipedia.org/zh-cn/闇", "checkedAt": "2026-11-04", "status": "VERIFIED"},
   {"tmdbTvId": 70523, "language": "ja", "alias": "ダーク", "source": "https://ja.wikipedia.org/wiki/ダーク_(テレビドラマ)", "checkedAt": "2026-11-04", "status": "VERIFIED"},
-  {"tmdbTvId": 70523, "language": "ko", "alias": "다크", "source": "https://ko.wikipedia.org/wiki/다크_(드라마)", "checkedAt": "2026-11-04", "status": "VERIFIED"}
+  {"tmdbTvId": 70523, "language": "ko", "alias": "다크", "source": "https://ko.wikipedia.org/wiki/다크_(드라마)", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 93405, "language": "en", "alias": "Squid Game", "source": "https://en.wikipedia.org/wiki/Squid_Game", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 93405, "language": "zh-Hant", "alias": "魷魚遊戲", "source": "https://zh.wikipedia.org/zh-tw/魷魚遊戲系列", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 93405, "language": "zh-Hans", "alias": "鱿鱼游戏", "source": "https://zh.wikipedia.org/zh-cn/魷魚遊戲系列", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 93405, "language": "ja", "alias": "イカゲーム", "source": "https://ja.wikipedia.org/wiki/イカゲーム", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 93405, "language": "ko", "alias": "오징어 게임", "source": "https://ko.wikipedia.org/wiki/오징어_게임", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 1399, "language": "en", "alias": "Game of Thrones", "source": "https://en.wikipedia.org/wiki/Game_of_Thrones", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 1399, "language": "zh-Hant", "alias": "冰與火之歌：權力遊戲", "source": "https://zh.wikipedia.org/zh-tw/权力的游戏_(电视剧)", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 1399, "language": "zh-Hant", "alias": "權力遊戲", "source": "https://zh.wikipedia.org/zh-hk/权力的游戏_(电视剧)", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 1399, "language": "zh-Hans", "alias": "权力的游戏", "source": "https://zh.wikipedia.org/zh-cn/权力的游戏_(电视剧)", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 1399, "language": "ja", "alias": "ゲーム・オブ・スローンズ", "source": "https://ja.wikipedia.org/wiki/ゲーム・オブ・スローンズ", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 1399, "language": "ko", "alias": "왕좌의 게임", "source": "https://ko.wikipedia.org/wiki/왕좌의_게임_(드라마)", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 60574, "language": "en", "alias": "Peaky Blinders", "source": "https://en.wikipedia.org/wiki/Peaky_Blinders_(TV_series)", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 60574, "language": "zh-Hant", "alias": "浴血黑幫", "source": "https://zh.wikipedia.org/zh-tw/浴血黑帮", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 60574, "language": "zh-Hans", "alias": "浴血黑帮", "source": "https://zh.wikipedia.org/zh-cn/浴血黑帮", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 60574, "language": "ja", "alias": "ピーキー・ブラインダーズ", "source": "https://ja.wikipedia.org/wiki/ピーキー・ブラインダーズ", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 60574, "language": "ko", "alias": "피키 블라인더스", "source": "https://ko.wikipedia.org/wiki/피키_블라인더스", "checkedAt": "2026-12-01", "status": "VERIFIED"}
 ]
