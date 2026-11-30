@@ -40,7 +40,7 @@ public class CollectionController {
             "人工整理資料集：真實影集與已核對 Wikipedia 連結，自寫導覽文字；不是即時搜尋。核對日期 2026-11-04。只有影集資訊分類。",
             List.of("絕命毒師", "기묘한 이야기", "ダーク"));
         List<String> webSamples = web.sampleQueries();
-        String webPart = webSamples.isEmpty() ? "尚未接上即時網頁搜尋。" : web.resultNotice();
+        String webPart = webSamples.isEmpty() ? web.connectionNotice() : web.resultNotice();
         List<String> examples = new ArrayList<>();
         if (demoEnabled) examples.addAll(List.of("港灣燈火", "Midnight Garden", "山間列車"));
         examples.addAll(webSamples);
