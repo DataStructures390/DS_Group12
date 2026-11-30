@@ -9,11 +9,14 @@
 
 **Project Status: DramaRadar functional prototype (feature branches)** · **Language: Java 17+** · **Timeline: 4–6 weeks (planning)**
 
-[四人詳細分工](docs/TEAM_WORKPLAN.md) · [專題規格](docs/PROJECT_SPEC.md) · [開發時程與測試](docs/ROADMAP.md) · [執行看板](docs/EXECUTION_BACKLOG.md)
+[團隊開發規則](CONTRIBUTING.md) · [目前進度](docs/STATUS.md) · [各人任務](docs/tasks/) · [專題規格](docs/PROJECT_SPEC.md) · [開發時程與測試](docs/ROADMAP.md) · [執行看板](docs/EXECUTION_BACKLOG.md)
 
 </div>
 
 ---
+
+> [!NOTE]
+> **組員與 AI 工具開始工作前必讀：** [`CONTRIBUTING.md`](CONTRIBUTING.md)（團隊規則）→ [`docs/STATUS.md`](docs/STATUS.md)（2026-11-30 進度）→ 自己代號的 [`docs/tasks/`](docs/tasks/) 任務檔。下方 2026-11-06 的說明為歷史紀錄。
 
 > [!IMPORTANT]
 > **2026-11-06 功能分支已驗證：** 本地倒排索引、排名／分類、SQLite 整理資料、追劇雷達簡潔介面與 TMDB 獨立資訊區；PR #8 的 139 個測試及 Java CI 通過，Breaking Bad 即時辨識已實測。
