@@ -53,5 +53,10 @@
   {"tmdbTvId": 2316, "language": "en", "alias": "The Office", "source": "https://en.wikipedia.org/wiki/The_Office_(American_TV_series)", "checkedAt": "2026-12-01", "status": "VERIFIED"},
   {"tmdbTvId": 2316, "language": "zh-Hant", "alias": "我們的辦公室", "source": "https://zh.wikipedia.org/zh-tw/我們的辦公室", "checkedAt": "2026-12-01", "status": "VERIFIED"},
   {"tmdbTvId": 2316, "language": "zh-Hans", "alias": "办公室", "source": "https://zh.wikipedia.org/zh-cn/我們的辦公室", "checkedAt": "2026-12-01", "status": "VERIFIED"},
-  {"tmdbTvId": 2316, "language": "ko", "alias": "오피스", "source": "https://ko.wikipedia.org/wiki/오피스_(미국의_시트콤)", "checkedAt": "2026-12-01", "status": "VERIFIED"}
+  {"tmdbTvId": 2316, "language": "ko", "alias": "오피스", "source": "https://ko.wikipedia.org/wiki/오피스_(미국의_시트콤)", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 2996, "language": "en", "alias": "The Office", "source": "https://www.wikidata.org/wiki/Q23829", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 24876, "language": "en", "alias": "The Office", "source": "https://www.wikidata.org/wiki/Q20709864", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 256480, "language": "en", "alias": "The Office", "source": "https://www.wikidata.org/wiki/Q130441989", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 90762, "language": "en", "alias": "The Office", "source": "https://www.wikidata.org/wiki/Q65043588", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 224763, "language": "en", "alias": "Lupin", "source": "https://www.wikidata.org/wiki/Q6704723", "checkedAt": "2026-12-01", "status": "VERIFIED"}
 ]

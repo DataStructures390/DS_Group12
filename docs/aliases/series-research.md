@@ -173,3 +173,15 @@ TMDB ID 與 Wikidata Q20707362 的 P4983 相符。條目內文未列各地中文
 | zh-Hans | 办公室 | <https://zh.wikipedia.org/zh-cn/我們的辦公室> | 2026-12-01 |
 | ko | 오피스 | <https://ko.wikipedia.org/wiki/오피스_(미국의_시트콤)> | 2026-12-01 |
 | ja | 待確認 |  |  |
+
+## 同名影集（只用來判斷同名，不計入 30 部）
+
+只收英文名，讓程式知道「The Office」「Lupin」對應多部影集，不會代為挑選。由 AI 工具從 Wikidata 查出，B 於 2026-12-01 核對。
+
+| TMDB ID | 說明 | 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- | --- | --- |
+| 2996 | 英國版，2001 | en | The Office | <https://www.wikidata.org/wiki/Q23829> | 2026-12-01 |
+| 24876 | 1995 年美劇 | en | The Office | <https://www.wikidata.org/wiki/Q20709864> | 2026-12-01 |
+| 256480 | 澳洲版，2024 | en | The Office | <https://www.wikidata.org/wiki/Q130441989> | 2026-12-01 |
+| 90762 | 印度版 | en | The Office | <https://www.wikidata.org/wiki/Q65043588> | 2026-12-01 |
+| 224763 | 菲律賓，2007 | en | Lupin | <https://www.wikidata.org/wiki/Q6704723> | 2026-12-01 |
