@@ -4,11 +4,12 @@
 
 ## 版本狀態
 
-- `main` 停在 2026-11-03 的 Stage 0（`2b98cec`）。
-- 最新程式在分支 `nightly/2026-11-29-url-canonical-tests`（`5781836`），比 `main` 多 28 個 commit，可以直接快轉合併，沒有衝突。
-- 分支鏈：`main` → PR #1 … #11（11/3–11/7）→ `fix/scheme-relative-result-urls`（11/10）→ `chore/rename-dramaradar`（11/16）→ `feat/brave-search-fixture`（11/16）→ `docs/progress-board-2026-11-17`（11/17）→ 11 個 `nightly/2026-11-19` … `2026-11-29` 分支（一個接一個）。
-- PR #1–#11 仍為 open；11/10 之後的分支都沒有開 PR，所以 GitHub CI 最後一次執行是 11/7（PR #11，成功）。
-- 最後一次本機測試紀錄：2026-11-29，`clean verify` 224 個測試通過（README 進度看板記載）。
+- 第 0 階段整合已完成：2026-11-30 合併 PR #12（`A/team-rules`，merge commit `38eeaa0`），11/3–11/29 的整條分支鏈（PR #1 … #11、`fix/scheme-relative-result-urls`、`chore/rename-dramaradar`、`feat/brave-search-fixture`、`docs/progress-board-2026-11-17`、`nightly/2026-11-19` … `2026-11-29`）都已在 `main` 裡。
+- 同日晚間合併 PR #14（`A/tavily-actor-plan`，merge commit `6f8b99c`）：只改規則與任務檔（Tavily、演員找影集），沒有改程式。
+- **B、C、D 可以開工**：`git checkout main && git pull`，再從 `main` 開自己的分支。
+- 尚未合併：PR #13（`A/live-foundation`，Brave 與 Gemini 連線、最小 AI 補救流程）。在它合併前，`main` 沒有 `ai/` 資料夾與 `brave-live` 選項。
+- PR #1–#11 已隨 PR #12 併入 `main`；這些 PR 在 GitHub 上是否已關閉，以 GitHub 頁面為準。
+- 本機測試紀錄：2026-12-01 以 `main`（`6f8b99c`，程式與 11/29 相同）的程式執行 `clean verify`，224 個測試全部通過。
 
 ## 已完成
 
@@ -27,7 +28,6 @@
 
 | 項目 | 負責 | Backlog |
 | --- | --- | --- |
-| 把分支鏈合併進 `main` | A | — |
 | 確認老師評分規準、demo 與報告日期 | A | P0-03 |
 | Brave 與 AI 開通、最小補救流程（PR #13，A 本機實測完成，待合併） | A | P2-04、P3-02 |
 | 加入 Tavily 作為主要網頁搜尋（老師要求） | A | 新增 |

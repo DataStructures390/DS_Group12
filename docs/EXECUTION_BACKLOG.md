@@ -35,6 +35,10 @@ All owners remain **unassigned**; Codex implemented changes without assigning te
 
 ## Next commands
 
+### 2026-12-01 nightly docs (status after the integration merge)
+
+- P0-02 / collaboration: `docs/STATUS.md` (which CONTRIBUTING.md tells every teammate and AI tool to read first) still said `main` was stuck at the 2026-11-03 Stage 0 commit, that the newest code was on `nightly/2026-11-29-url-canonical-tests`, and listed "merge the branch chain into main" as open; README section 7 said the results were "not merged into main". Both are out of date since PR #12 (`38eeaa0`) and PR #14 (`6f8b99c`) were merged on 2026-11-30. Updated the version section of STATUS.md (merge commits, B/C/D can start from `main`, PR #13 `A/live-foundation` still unmerged so `main` has no `ai/` or `brave-live` yet), removed the finished row, and corrected the README section 7 note. Facts come from `git log origin/main`; whether PR #1–#11 are closed on GitHub was not checked (no GitHub CLI in the nightly run), so the text defers to the GitHub page. Docs-only; 224 local tests pass (`clean verify`).
+
 ### 2026-11-29 nightly test (URL de-duplication contract)
 
 - P1-05: LOCAL_SEARCH_CONTRACT.md lists the exact URL de-duplication rules, but only a few were tested (lower-case host, port 443, fragment, query identity). Added `ResultMergerTest` (8 cases, synthetic `.example` URLs, no network) covering each clause: the first candidate and the original order are kept; scheme/host are lower-cased but path case is kept; only the scheme's own default port is removed (`http:80`, `https:443`, while `https:8443` and `http:443` stay); fragments are dropped, dot segments and an empty root path are normalized; trailing slashes, percent encoding (`%2F` vs `/`) and query order are preserved; HTTP vs HTTPS and tracking parameters are not treated as equal; surrounding whitespace is trimmed; relative demo URLs and non-HTTP URLs keep exact identity. All cases passed against the existing code, so no behavior changed. 224 local tests pass (`clean verify`).
