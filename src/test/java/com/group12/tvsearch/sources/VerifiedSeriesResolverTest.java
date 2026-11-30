@@ -85,7 +85,12 @@ class VerifiedSeriesResolverTest {
             public Optional<Series> resolveSeries(String q) { fail("No title fallback on collision"); return Optional.empty(); }
             public Optional<Series> resolveSeriesById(long id) { fail("No arbitrary winner"); return Optional.empty(); }
         };
-        assertTrue(new VerifiedSeriesResolver(client, collisionCatalog(), identities).resolve("Shared").isEmpty());
+        var resolver = new VerifiedSeriesResolver(client, collisionCatalog(), identities);
+        assertTrue(resolver.resolve("Shared").isEmpty());
+        assertTrue(resolver.isAmbiguous(" SHARED "));
+        assertFalse(resolver.isAmbiguous("One"));
+        assertFalse(resolver.isAmbiguous("unknown"));
+        assertFalse(resolver.isAmbiguous(""));
     }
 
     @Test void invalidOrDuplicateMappingsAreRejected() {

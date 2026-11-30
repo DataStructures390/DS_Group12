@@ -1,14 +1,18 @@
 package com.group12.tvsearch.sources;
 
+import com.group12.tvsearch.alias.AliasCatalog;
 import com.group12.tvsearch.indexing.MetadataSearchIndex;
 import com.group12.tvsearch.model.*;
 import com.group12.tvsearch.query.QueryProcessor;
+import com.group12.tvsearch.ranking.RankingAlgorithm;
 import com.group12.tvsearch.service.SearchResponse;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -17,20 +21,30 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name = "search.collection", havingValue = "popular")
 public class PopularSearchProvider {
+    private static final Logger LOG = LoggerFactory.getLogger(PopularSearchProvider.class);
     private final PopularCatalogStore store;
     private final MetadataSearchIndex index;
     private final List<String> examples;
     private final Map<String, Set<Series>> aliases = new HashMap<>();
+    private final Map<Long, List<MetadataDocument>> documents = new HashMap<>();
     private final QueryProcessor processor = new QueryProcessor();
+    private final RankingAlgorithm ranking = new RankingAlgorithm();
     private final int count;
+    private final long aliasedCount;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PopularSearchProvider(@Value("${search.popular.database:data/tmdb-popular.sqlite}") String database)
             throws SQLException, IOException {
-        this(new PopularCatalogStore(Path.of(database), 500, false, Clock.systemUTC()));
+        this(new PopularCatalogStore(Path.of(database), 500, false, Clock.systemUTC()),
+            AliasCatalog.fromClasspath());
     }
 
     public PopularSearchProvider(PopularCatalogStore store) throws SQLException {
+        this(store, AliasCatalog.empty());
+    }
+
+    /** Checked aliases stay in memory; the TMDB cache database is never modified by them. */
+    public PopularSearchProvider(PopularCatalogStore store, AliasCatalog aliasCatalog) throws SQLException {
         this.store = store;
         var snapshot = store.snapshot();
         count = snapshot.series().size();
@@ -43,6 +57,14 @@ public class PopularSearchProvider {
         });
         snapshot.aliases().forEach(entry -> aliases.computeIfAbsent(
             processor.normalize(entry.alias().title()), ignored -> new HashSet<>()).add(identities.get(entry.alias().seriesId())));
+        snapshot.documents().forEach(document -> documents.computeIfAbsent(
+            document.seriesId(), ignored -> new ArrayList<>()).add(document));
+        aliasCatalog.rejected().forEach(rejection ->
+            LOG.warn("別名檔第 {} 筆未採用：{}", rejection.position(), rejection.reason()));
+        var localAliases = aliasCatalog.restrictedTo(identities.keySet()).aliases();
+        localAliases.forEach(alias -> aliases.computeIfAbsent(
+            processor.normalize(alias.title()), ignored -> new HashSet<>()).add(identities.get(alias.tmdbTvId())));
+        aliasedCount = localAliases.stream().map(alias -> alias.tmdbTvId()).distinct().count();
         examples = snapshot.series().stream().limit(3).map(Series::originalTitle).toList();
     }
 
@@ -57,11 +79,14 @@ public class PopularSearchProvider {
     }
     public String description() {
         return "TMDB 熱門候選中已通過範圍檢查的 " + count
-            + " 部影集基本資料；本地快取，只有影集資訊分類，尚未補齊五語別名或即時網頁搜尋。";
+            + " 部影集基本資料；本地快取，只有影集資訊分類。其中 " + aliasedCount
+            + " 部另有已查核的多語別名；尚未接上即時網頁搜尋。";
     }
     public SearchResponse search(String query, int limit, ResultCategory category) {
         if (!fresh()) return new SearchResponse(query, "CATALOG_EXPIRED",
                 "影集資料快取已過期或無法讀取，請更新資料庫後重新啟動。", List.of());
+        var named = candidates(query);
+        if (!named.isEmpty()) return exactMatches(query, named, limit, category);
         var response = index.search(query, limit, category);
         var rows = response.results().stream().map(row -> {
             var s = row.result();
@@ -75,5 +100,24 @@ public class PopularSearchProvider {
                 "NO_RESULTS".equals(response.status()) ? description() : response.message(), rows);
         }
         return new SearchResponse(query, "TMDB_CATALOG_RESULTS", description(), rows);
+    }
+
+    /**
+     * The whole query is a recorded name, so it fully covers the name fields: K and M are 100,
+     * the same value the index gives an exact title. Several owners are all listed, never chosen.
+     */
+    private SearchResponse exactMatches(String query, Set<Series> named, int limit, ResultCategory category) {
+        var found = new ArrayList<SearchResult>();
+        for (var series : named) {
+            for (var d : documents.getOrDefault(series.id(), List.of())) {
+                if (category != null && d.category() != category) continue;
+                found.add(new SearchResult(d.url(), d.title(), d.body(), "TMDB_CATALOG", d.category(), 100, 100, 0, 0));
+            }
+        }
+        if (found.isEmpty()) return new SearchResponse(query, "NO_RESULTS", description(), List.of());
+        var rows = ranking.rank(found, limit);
+        if (named.size() == 1) return new SearchResponse(query, "TMDB_CATALOG_RESULTS", description(), rows);
+        return new SearchResponse(query, "AMBIGUOUS_SERIES", "此名稱對應多個影集（共 " + named.size()
+            + " 部），系統不會代為挑選；請用原名、製作國家與首播日期分辨。", rows);
     }
 }

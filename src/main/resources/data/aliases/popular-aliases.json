@@ -1,0 +1,17 @@
+[
+  {"tmdbTvId": 1396, "language": "en", "alias": "Breaking Bad", "source": "https://en.wikipedia.org/wiki/Breaking_Bad", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 1396, "language": "zh-Hant", "alias": "絕命毒師", "source": "https://zh.wikipedia.org/zh-tw/绝命毒师", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 1396, "language": "zh-Hans", "alias": "绝命毒师", "source": "https://zh.wikipedia.org/zh-cn/绝命毒师", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 1396, "language": "ja", "alias": "ブレイキング・バッド", "source": "https://ja.wikipedia.org/wiki/ブレイキング・バッド", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 1396, "language": "ko", "alias": "브레이킹 배드", "source": "https://ko.wikipedia.org/wiki/브레이킹_배드", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 66732, "language": "en", "alias": "Stranger Things", "source": "https://en.wikipedia.org/wiki/Stranger_Things", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 66732, "language": "zh-Hant", "alias": "怪奇物語", "source": "https://zh.wikipedia.org/zh-tw/怪奇物语", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 66732, "language": "zh-Hans", "alias": "怪奇物语", "source": "https://zh.wikipedia.org/zh-cn/怪奇物语", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 66732, "language": "ja", "alias": "ストレンジャー・シングス 未知の世界", "source": "https://ja.wikipedia.org/wiki/ストレンジャー・シングス_未知の世界", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 66732, "language": "ko", "alias": "기묘한 이야기", "source": "https://ko.wikipedia.org/wiki/기묘한_이야기_(미국의_드라마)", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 70523, "language": "en", "alias": "Dark", "source": "https://en.wikipedia.org/wiki/Dark_(TV_series)", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 70523, "language": "zh-Hant", "alias": "闇", "source": "https://zh.wikipedia.org/zh-tw/闇", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 70523, "language": "zh-Hans", "alias": "暗黑", "source": "https://zh.wikipedia.org/zh-cn/闇", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 70523, "language": "ja", "alias": "ダーク", "source": "https://ja.wikipedia.org/wiki/ダーク_(テレビドラマ)", "checkedAt": "2026-11-04", "status": "VERIFIED"},
+  {"tmdbTvId": 70523, "language": "ko", "alias": "다크", "source": "https://ko.wikipedia.org/wiki/다크_(드라마)", "checkedAt": "2026-11-04", "status": "VERIFIED"}
+]

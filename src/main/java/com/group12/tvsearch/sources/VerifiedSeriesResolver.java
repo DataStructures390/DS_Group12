@@ -70,6 +70,19 @@ public class VerifiedSeriesResolver {
                 .equals(new HashSet<>(Arrays.asList(cached.split(",", -1))));
     }
 
+    /**
+     * True when the name belongs to several recorded series. resolve() is empty in that case, but
+     * the name is known, so callers must not treat it as an unrecognized query. No network calls.
+     */
+    public boolean isAmbiguous(String query) {
+        if (popular.isPresent()) {
+            if (!popular.get().fresh()) return false;
+            int cached = popular.get().candidates(query).size();
+            if (cached > 0) return cached > 1;
+        }
+        return aliases.getOrDefault(processor.normalize(query), Set.of()).size() > 1;
+    }
+
     public Optional<Series> resolve(String query) {
         String normalized = processor.normalize(query);
         if (normalized.isBlank()) return Optional.empty();
