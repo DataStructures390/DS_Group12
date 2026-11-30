@@ -4,22 +4,23 @@
 
 ## 進度
 
-- 目標 30 部、至少 5 個製作國家；目前完成 **5 部**（美 3、韓 1、英 1），尚缺 25 部與至少 2 個國家。
+- 目標 30 部、至少 5 個製作國家；目前收錄 **10 部**、6 國（美 4、英 2、韓 1、日 1、法 1、德 1），尚缺 20 部。
+- 部分語言「待確認」：Tatort（繁中、簡中、日）、The Office（日）。
 - 另有 Dark（德國）的別名，但 B 的本機清單搜尋不到，不計入。
 - 每台電腦匯入的熱門清單可能不同，30 部的 TMDB ID 仍需整合者 A 確認。
 
 ## 查核方式
 
-- 2026-12-01 新增的 3 部：由 AI 工具（Claude Code）透過 Wikipedia／Wikidata 官方 API 查出名稱與網址，再由 B 核對。
+- 2026-12-01 新增的 8 部：由 AI 工具（Claude Code）透過 Wikipedia／Wikidata 官方 API 查出名稱與網址，再由 B 核對。
 - 不使用機器翻譯。查不到的語言寫「待確認」，不放進 JSON。
 - 台灣與香港譯名都用 `zh-Hant`，不同譯名各記一筆。
-- 同名風險：尚未逐部全面查核同名或翻拍影集，以下標「待確認」。
+- 同名風險：2026-12-01 以 Wikidata 查詢英文名完全相同且有 TMDB ID 的影集；其他語言撞名尚未查核，Dark 未納入這次查詢。
 
 ## Breaking Bad（TMDB 1396，美國）
 
 沿用 `curated-series.json` 於 2026-11-04 的查核；B 的熱門 500 部清單內有此 ID。
 
-同名風險：待確認
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
 
 | 語言 | 名稱 | 來源 | 查核日期 |
 | --- | --- | --- | --- |
@@ -33,7 +34,7 @@
 
 沿用 `curated-series.json` 於 2026-11-04 的查核；B 的熱門 500 部清單內有此 ID。
 
-同名風險：待確認
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
 
 | 語言 | 名稱 | 來源 | 查核日期 |
 | --- | --- | --- | --- |
@@ -61,7 +62,7 @@
 
 TMDB ID 與 Wikidata Q106582931 的 P4983 相符。中文條目名為「魷魚遊戲系列」，別名採內文的劇名《魷魚遊戲》。簡中為該條目的大陸簡體版本，條目未另列大陸譯名；B 於 2026-12-01 核對。
 
-同名風險：待確認
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
 
 | 語言 | 名稱 | 來源 | 查核日期 |
 | --- | --- | --- | --- |
@@ -75,7 +76,7 @@ TMDB ID 與 Wikidata Q106582931 的 P4983 相符。中文條目名為「魷魚�
 
 TMDB ID 與 Wikidata Q23572 的 P4983 相符。條目內文列出台灣、香港、大陸三地譯名；港譯另記一筆 `zh-Hant`。中、韓文條目標題帶有區分用括號，別名不含括號。
 
-同名風險：待確認
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
 
 | 語言 | 名稱 | 來源 | 查核日期 |
 | --- | --- | --- | --- |
@@ -90,7 +91,7 @@ TMDB ID 與 Wikidata Q23572 的 P4983 相符。條目內文列出台灣、香港
 
 TMDB ID 與 Wikidata Q14944179 的 P4983 相符。繁中為該條目的臺灣正體版本，條目未另列台灣譯名；B 於 2026-12-01 核對。
 
-同名風險：待確認
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
 
 | 語言 | 名稱 | 來源 | 查核日期 |
 | --- | --- | --- | --- |
@@ -99,3 +100,76 @@ TMDB ID 與 Wikidata Q14944179 的 P4983 相符。繁中為該條目的臺灣正
 | zh-Hans | 浴血黑帮 | <https://zh.wikipedia.org/zh-cn/浴血黑帮> | 2026-12-01 |
 | ja | ピーキー・ブラインダーズ | <https://ja.wikipedia.org/wiki/ピーキー・ブラインダーズ> | 2026-12-01 |
 | ko | 피키 블라인더스 | <https://ko.wikipedia.org/wiki/피키_블라인더스> | 2026-12-01 |
+
+## Oshin（TMDB 6231，日本）
+
+TMDB ID 與 Wikidata Q714621 的 P4983 相符。港譯另記一筆 `zh-Hant`。韓文條目開頭以小說介紹此作品；B 於 2026-12-01 核對。
+
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | Oshin | <https://en.wikipedia.org/wiki/Oshin> | 2026-12-01 |
+| zh-Hant | 阿信 | <https://zh.wikipedia.org/zh-tw/阿信_(電視劇)> | 2026-12-01 |
+| zh-Hant | 阿信的故事 | <https://zh.wikipedia.org/zh-hk/阿信_(電視劇)> | 2026-12-01 |
+| zh-Hans | 阿信 | <https://zh.wikipedia.org/zh-cn/阿信_(電視劇)> | 2026-12-01 |
+| ja | おしん | <https://ja.wikipedia.org/wiki/おしん> | 2026-12-01 |
+| ko | 오싱 | <https://ko.wikipedia.org/wiki/오싱> | 2026-12-01 |
+
+## Lupin（TMDB 96677，法國）
+
+TMDB ID 與 Wikidata Q104082429 的 P4983 相符。條目內文列出台灣、香港、大陸譯名；港譯另記一筆 `zh-Hant`。
+
+**同名風險**：2007 年菲律賓劇 Lupin（TMDB 224763），不在 B 的本機清單
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | Lupin | <https://en.wikipedia.org/wiki/Lupin_(French_TV_series)> | 2026-12-01 |
+| zh-Hant | 亞森·羅蘋 | <https://zh.wikipedia.org/zh-tw/亚森·罗宾_(电视剧)> | 2026-12-01 |
+| zh-Hant | 怪盜羅蘋 | <https://zh.wikipedia.org/zh-hk/亚森·罗宾_(电视剧)> | 2026-12-01 |
+| zh-Hans | 亚森·罗宾 | <https://zh.wikipedia.org/zh-cn/亚森·罗宾_(电视剧)> | 2026-12-01 |
+| ja | Lupin/ルパン | <https://ja.wikipedia.org/wiki/Lupin/ルパン> | 2026-12-01 |
+| ko | 뤼팽 | <https://ko.wikipedia.org/wiki/뤼팽_(드라마)> | 2026-12-01 |
+
+## Tatort（TMDB 3034，德國）
+
+TMDB ID 與 Wikidata Q689438 的 P4983 相符。德、奧、瑞士合作。英文條目沒有連到中、日文條目。
+
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | Tatort | <https://en.wikipedia.org/wiki/Tatort> | 2026-12-01 |
+| ko | 타트오르트 | <https://ko.wikipedia.org/wiki/타트오르트> | 2026-12-01 |
+| zh-Hant | 待確認 |  |  |
+| zh-Hans | 待確認 |  |  |
+| ja | 待確認 |  |  |
+
+## The Crown（TMDB 65494，英國）
+
+TMDB ID 與 Wikidata Q20707362 的 P4983 相符。條目內文未列各地中文譯名；B 於 2026-12-01 核對。港譯另記一筆 `zh-Hant`。
+
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | The Crown | <https://en.wikipedia.org/wiki/The_Crown_(TV_series)> | 2026-12-01 |
+| zh-Hant | 王冠 | <https://zh.wikipedia.org/zh-tw/王冠_(电视剧)> | 2026-12-01 |
+| zh-Hant | 皇冠 | <https://zh.wikipedia.org/zh-hk/王冠_(电视剧)> | 2026-12-01 |
+| zh-Hans | 王冠 | <https://zh.wikipedia.org/zh-cn/王冠_(电视剧)> | 2026-12-01 |
+| ja | ザ・クラウン | <https://ja.wikipedia.org/wiki/ザ・クラウン_(ネットフリックス)> | 2026-12-01 |
+| ko | 더 크라운 | <https://ko.wikipedia.org/wiki/더_크라운> | 2026-12-01 |
+
+## The Office（TMDB 2316，美國）
+
+美版。TMDB ID 與 Wikidata Q23831 的 P4983 相符。英文條目沒有連到日文條目。
+
+**同名風險**：英版（TMDB 2996）、澳洲版（256480）、印度版（90762）、1995 年美劇（24876），都不在 B 的本機清單
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | The Office | <https://en.wikipedia.org/wiki/The_Office_(American_TV_series)> | 2026-12-01 |
+| zh-Hant | 我們的辦公室 | <https://zh.wikipedia.org/zh-tw/我們的辦公室> | 2026-12-01 |
+| zh-Hans | 办公室 | <https://zh.wikipedia.org/zh-cn/我們的辦公室> | 2026-12-01 |
+| ko | 오피스 | <https://ko.wikipedia.org/wiki/오피스_(미국의_시트콤)> | 2026-12-01 |
+| ja | 待確認 |  |  |
