@@ -4,14 +4,15 @@
 
 ## 進度
 
-- 目標 30 部、至少 5 個製作國家；目前收錄 **10 部**、6 國（美 4、英 2、韓 1、日 1、法 1、德 1），尚缺 20 部。
-- 部分語言「待確認」：Tatort（繁中、簡中、日）、The Office（日）。
+- 目標 30 部、至少 5 個製作國家；目前收錄 **15 部**、7 個國家／地區（美 6、英 4、韓 1、日 1、法 1、德 1、港 1），尚缺 15 部。
+- 部分語言「待確認」：Tatort（繁中、簡中、日）、The Office（日）、A Kindred Spirit（日、韓）。
 - 另有 Dark（德國）的別名，但 B 的本機清單搜尋不到，不計入。
+- 另有 Pili 霹靂布袋戲（台灣）的別名，因為是布偶戲、不是真人演出，不計入。B 的本機清單沒有其他以台灣為第一製作國家的作品。
 - 每台電腦匯入的熱門清單可能不同，30 部的 TMDB ID 仍需整合者 A 確認。
 
 ## 查核方式
 
-- 2026-12-01 新增的 8 部：由 AI 工具（Claude Code）透過 Wikipedia／Wikidata 官方 API 查出名稱與網址，再由 B 核對。
+- 2026-12-01 新增的 13 部與 Pili：由 AI 工具（Claude Code）透過 Wikipedia／Wikidata 官方 API 查出名稱與網址，再由 B 核對。
 - 不使用機器翻譯。查不到的語言寫「待確認」，不放進 JSON。
 - 台灣與香港譯名都用 `zh-Hant`，不同譯名各記一筆。
 - 同名風險：2026-12-01 以 Wikidata 查詢英文名完全相同且有 TMDB ID 的影集；其他語言撞名尚未查核，Dark 未納入這次查詢。
@@ -173,6 +174,90 @@ TMDB ID 與 Wikidata Q20707362 的 P4983 相符。條目內文未列各地中文
 | zh-Hans | 办公室 | <https://zh.wikipedia.org/zh-cn/我們的辦公室> | 2026-12-01 |
 | ko | 오피스 | <https://ko.wikipedia.org/wiki/오피스_(미국의_시트콤)> | 2026-12-01 |
 | ja | 待確認 |  |  |
+
+## Black Mirror（TMDB 42009，英國）
+
+TMDB ID 與 Wikidata Q558112 的 P4983 相符。條目開頭未列各地中文譯名；B 於 2026-12-01 核對。
+
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | Black Mirror | <https://en.wikipedia.org/wiki/Black_Mirror> | 2026-12-01 |
+| zh-Hant | 黑鏡 | <https://zh.wikipedia.org/zh-tw/黑鏡> | 2026-12-01 |
+| zh-Hans | 黑镜 | <https://zh.wikipedia.org/zh-cn/黑鏡> | 2026-12-01 |
+| ja | ブラック・ミラー | <https://ja.wikipedia.org/wiki/ブラック・ミラー> | 2026-12-01 |
+| ko | 블랙 미러 | <https://ko.wikipedia.org/wiki/블랙_미러> | 2026-12-01 |
+
+## Downton Abbey（TMDB 33907，英國）
+
+TMDB ID 與 Wikidata Q83071 的 P4983 相符。條目開頭未列各地中文譯名；B 於 2026-12-01 核對。
+
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | Downton Abbey | <https://en.wikipedia.org/wiki/Downton_Abbey> | 2026-12-01 |
+| zh-Hant | 唐頓莊園 | <https://zh.wikipedia.org/zh-tw/唐顿庄园> | 2026-12-01 |
+| zh-Hans | 唐顿庄园 | <https://zh.wikipedia.org/zh-cn/唐顿庄园> | 2026-12-01 |
+| ja | ダウントン・アビー | <https://ja.wikipedia.org/wiki/ダウントン・アビー> | 2026-12-01 |
+| ko | 다운튼 애비 | <https://ko.wikipedia.org/wiki/다운튼_애비_(드라마)> | 2026-12-01 |
+
+## A Kindred Spirit（TMDB 15844，香港）
+
+TMDB ID 與 Wikidata Q836327 的 P4983 相符。日文條目標題為「真情」，但寫明日本未公開，沒有正式日文譯名，所以不收；沒有韓文條目。
+
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | A Kindred Spirit | <https://en.wikipedia.org/wiki/A_Kindred_Spirit> | 2026-12-01 |
+| zh-Hant | 真情 | <https://zh.wikipedia.org/zh-hk/真情> | 2026-12-01 |
+| zh-Hans | 真情 | <https://zh.wikipedia.org/zh-cn/真情> | 2026-12-01 |
+| ja | 待確認 |  |  |
+| ko | 待確認 |  |  |
+
+## Wednesday（TMDB 119051，美國）
+
+TMDB ID 與 Wikidata Q105553568 的 P4983 相符。條目開頭未列各地中文譯名；B 於 2026-12-01 核對。
+
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | Wednesday | <https://en.wikipedia.org/wiki/Wednesday_(TV_series)> | 2026-12-01 |
+| zh-Hant | 星期三 | <https://zh.wikipedia.org/zh-tw/星期三_(电视剧)> | 2026-12-01 |
+| zh-Hans | 星期三 | <https://zh.wikipedia.org/zh-cn/星期三_(电视剧)> | 2026-12-01 |
+| ja | ウェンズデー | <https://ja.wikipedia.org/wiki/ウェンズデー_(テレビドラマ)> | 2026-12-01 |
+| ko | 웬즈데이 | <https://ko.wikipedia.org/wiki/웬즈데이_(드라마)> | 2026-12-01 |
+
+## Better Call Saul（TMDB 60059，美國）
+
+TMDB ID 與 Wikidata Q14925221 的 P4983 相符。Breaking Bad 的衍生前傳，兩部的別名分開記錄。
+
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | Better Call Saul | <https://en.wikipedia.org/wiki/Better_Call_Saul> | 2026-12-01 |
+| zh-Hant | 絕命律師 | <https://zh.wikipedia.org/zh-tw/絕命律師> | 2026-12-01 |
+| zh-Hans | 风骚律师 | <https://zh.wikipedia.org/zh-cn/絕命律師> | 2026-12-01 |
+| ja | ベター・コール・ソウル | <https://ja.wikipedia.org/wiki/ベター・コール・ソウル> | 2026-12-01 |
+| ko | 베터 콜 사울 | <https://ko.wikipedia.org/wiki/베터_콜_사울> | 2026-12-01 |
+
+## Pili（TMDB 19530，台灣，不計入 30 部）
+
+TMDB ID 與 Wikidata Q7193986 的 P4983 相符。霹靂布袋戲是布偶戲，不符合「真人」範圍，只保留別名供搜尋；中文條目介紹整個系列。匯入時的範圍檢查沒有排除它。
+
+同名風險：Wikidata 上英文名完全相同且有 TMDB ID 的其他影集，2026-12-01 未查到；其他語言未查
+
+| 語言 | 名稱 | 來源 | 查核日期 |
+| --- | --- | --- | --- |
+| en | Pili | <https://en.wikipedia.org/wiki/Pili_(TV_series)> | 2026-12-01 |
+| zh-Hant | 霹靂布袋戲 | <https://zh.wikipedia.org/zh-tw/霹靂布袋戲> | 2026-12-01 |
+| zh-Hans | 霹雳布袋戏 | <https://zh.wikipedia.org/zh-cn/霹靂布袋戲> | 2026-12-01 |
+| ja | 霹靂布袋戯 | <https://ja.wikipedia.org/wiki/霹靂布袋戯> | 2026-12-01 |
+| ko | 待確認 |  |  |
 
 ## 同名影集（只用來判斷同名，不計入 30 部）
 
