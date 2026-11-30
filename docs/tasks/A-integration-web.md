@@ -1,9 +1,9 @@
-# 任務 A：整合、付費服務開通與基礎搭建、網頁搜尋
+# 任務 A：整合、外部服務（Tavily、Brave、Gemini、TMDB）、網頁搜尋
 
 負責人：A（Allison，jl09dev）。先讀 `CONTRIBUTING.md`、`docs/STATUS.md` 與 `docs/PROJECT_SPEC.md`。
 
 **第 0 階段（整合）必須最先完成並合併**，B、C、D 才能開始寫程式。
-**Brave 與 AI 的金鑰只由 A 申請、只存在 A 的電腦。** 組員一律用假資料開發；真實服務的驗證由 A 在整合時進行。
+**Tavily、Brave、Gemini 與 TMDB 的金鑰只由 A 申請、只存在 A 的電腦。** 組員一律用假資料開發；真實服務的驗證由 A 在整合時進行。
 
 ---
 
@@ -48,6 +48,33 @@
 
 ---
 
+## 第 0.5 階段（續）：加入 Tavily（老師要求，分支 `A/tavily-search`）
+
+老師要求使用 Tavily API。Tavily 當**主要網頁搜尋來源**，Brave 保留為備用，用 `search.web.provider` 切換；不同時查兩家再合併（費用與複雜度加倍）。
+
+1. 申請 Tavily 金鑰（免費方案每月 1,000 credits、不需信用卡；基本搜尋 1 credit／次），讀最新條款，確認可否顯示、重新排序與儲存結果，寫進 `docs/SOURCE_POLICY.md`。
+2. `TavilyWebSearchClient`（實作 `WebSearchClient`）：`POST https://api.tavily.com/search`，金鑰讀 `TAVILY_API_KEY`（`Authorization: Bearer`），`search_depth=basic`、`max_results` 不超過 20、逾時、每次搜尋 1 個請求、不重試，共用 `CallBudget` 次數上限。
+3. PTT、Dcard 等討論區用 `include_domains` 搭配 `include_domains_mode=prefer`（優先，不是只限），名單放設定檔。
+4. 是否取用 `include_raw_content`（整頁文字）給關鍵字分數 K：先實測延遲與 credits，再決定預設值。
+5. **不要用 Tavily 的 `answer`（AI 生成答案）**，也不要用 Tavily 的 `score` 取代我們的四因素排名（最多作為參考欄位）。
+6. 新增 `tavily-live` 與 `tavily-fixture`（假資料，給組員開發用，格式比照 `brave-fixture.json`，網址用 `.example`）；`.env.example` 加 `TAVILY_API_KEY`。
+7. 測試用假伺服器或假實作，不連網路。
+
+**驗收**：`tavily-live` 搜尋 Breaking Bad 有真實結果；PTT／Dcard 優先設定生效；拔掉金鑰誠實顯示未連接；組員用 `tavily-fixture` 能跑。
+
+**先問老師**：「加上 Tavily」是只用搜尋，還是也要用 Extract（抓網頁內文）、Map／Crawl（找子連結）做網站樹。答案寫進 `docs/STATUS.md` 並通知 C。
+
+## 第 1 階段：演員作品資料來源（給 B，分支 `A/tmdb-person-source`）
+
+B 要做「搜尋演員名字，列出他演過的影集」。TMDB 程式與金鑰在 A，所以由 A 先提供資料來源，B 再做辨識邏輯：
+
+1. 新增介面 `PersonCreditsSource`（放 `sources/`）：`searchPerson(名字)` 回傳候選演員（TMDB person ID、名字、別名、知名作品）；`tvCredits(personId)` 回傳參演影集（TMDB TV ID、劇名、類型、首播年份）。
+2. `TmdbPersonCreditsSource` 實作：TMDB 的 person 搜尋與 person TV credits；遵守 TMDB 標示與快取規定；每次搜尋的呼叫次數有上限。
+3. 提供假實作 `FixturePersonCreditsSource`（3–5 位演員的假資料，標「[假資料]」），讓 B 不需要金鑰就能開發。
+4. 實測：中文名（例如「郁方」）、韓文名、英文名能不能直接查到，結果寫進 `docs/STATUS.md` 給 B。
+
+**這一項要盡早合併**（第 1 階段第一週內），B 的演員功能依賴它。
+
 ## 第 1 階段：網頁結果混入各模式（P2-05，分支 `A/merge-web-results`）
 
 - 目前只有 demo 模式在本地沒結果時才查網頁。改成 curated／popular 模式也能把網頁結果和本地結果一起去重、排名。
@@ -56,9 +83,9 @@
 
 **驗收**：popular 模式搜尋 Squid Game，同時出現影集資訊與網頁結果，同一網址只出現一次。
 
-## 第 1 階段：PTT／Dcard 覆蓋實測
+## 第 1 階段：PTT／Dcard 覆蓋實測（Tavily 與 Brave 比較）
 
-- 依 `docs/SOURCE_POLICY.md` 的 20 筆實驗（5 部影集 × 4 種查詢），用 `brave-live` 實際查詢並記錄網域、相關性、延遲與請求數。
+- 依 `docs/SOURCE_POLICY.md` 的 20 筆實驗（5 部影集 × 4 種查詢），分別用 `tavily-live` 與 `brave-live` 查詢，記錄網域、相關性、延遲與用量，比較兩家。
 - 只記錄搜尋 API 回傳的資料，不另外抓取網頁內容。結果交給 D 寫進報告。
 
 ---
@@ -66,7 +93,7 @@
 ## 第 2 階段：整合與展示
 
 - 依 `CONTRIBUTING.md` 第 10 節審核並合併 B、C、D 的 PR。
-- 把 C 的完整補救流程（`fallback/`）接進 `DefaultSearchService`，取代第 0.5 階段的最小流程；把 B 的別名辨識接進 popular 模式（若需要改共用檔案）。
+- 把 C 的完整補救流程（`fallback/`）接進 `DefaultSearchService`，取代第 0.5 階段的最小流程；把 B 的別名辨識與演員辨識接進搜尋流程（若需要改共用檔案）。
 - 用 D 的題庫在自己電腦跑一次真實服務評估（組員沒有金鑰），結果交給 D。
-- 準備 demo 環境並跑完整流程：中文／日文／韓文查詢 → 辨識影集 → 本地＋網頁結果 → 分類切換 → 辨識不到時 AI 補救 → 「可能是」候選或誠實的找不到。
+- 準備 demo 環境並跑完整流程：中文／日文／韓文查詢 → 辨識影集 → 演員名字列出參演影集 → 本地＋Tavily 網頁結果 → 分類切換 → 辨識不到時 AI 補救 → 「可能是」候選或誠實的找不到。
 - 彙整四人的報告段落，最後檢查報告和程式一致。
