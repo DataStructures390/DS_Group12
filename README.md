@@ -1,23 +1,26 @@
 <div align="center">
 
-# TV SERIES SEARCH ENGINE
-### Smart Ranking · Cross-Language Discovery · AI-Assisted Query Expansion
+# 追劇雷達 DramaRadar
+### 真人影集搜尋引擎 · Smart Ranking · Cross-Language Discovery
 
 **資料結構期末專題｜Group 12**
 
 探索全球真人影集，以多語言名稱辨識、合法來源檢索與可解釋的排名演算法，找到真正相關的網頁。
 
-**Project Status: Stage 0 Java Scaffold** · **Language: Java (planned)** · **Timeline: 4–6 weeks**
+**Project Status: DramaRadar functional prototype (feature branches)** · **Language: Java 17+** · **Timeline: 4–6 weeks (planning)**
 
-[專題規格](docs/PROJECT_SPEC.md) · [開發時程與測試](docs/ROADMAP.md) · [系統架構](#3-系統架構) · [進度看板](#7-進度看板)
+[團隊開發規則](CONTRIBUTING.md) · [目前進度](docs/STATUS.md) · [各人任務](docs/tasks/) · [專題規格](docs/PROJECT_SPEC.md) · [開發時程與測試](docs/ROADMAP.md) · [執行看板](docs/EXECUTION_BACKLOG.md)
 
 </div>
 
 ---
 
+> [!NOTE]
+> **組員與 AI 工具開始工作前必讀：** [`CONTRIBUTING.md`](CONTRIBUTING.md)（團隊規則）→ [`docs/STATUS.md`](docs/STATUS.md)（2026-11-30 進度）→ 自己代號的 [`docs/tasks/`](docs/tasks/) 任務檔。下方 2026-11-06 的說明為歷史紀錄。
+
 > [!IMPORTANT]
-> **目前已新增：** 完整專題文件、Java 17/Maven/Spring Boot 骨架、倒排索引與加權排名的初版程式、JUnit 測試原始碼、GitHub Actions CI、各模組 TODO。  
-> **目前尚未完成：** 真實搜尋 API 串接、多語言影集辨識、SQLite 資料庫整合、完整前端；初版 Java 專案的 Maven 測試仍以實際 CI 結果為準。  
+> **2026-11-06 功能分支已驗證：** 本地倒排索引、排名／分類、SQLite 整理資料、追劇雷達簡潔介面與 TMDB 獨立資訊區；PR #8 的 139 個測試及 Java CI 通過，Breaking Bad 即時辨識已實測。
+> **目前尚未完成：** 即時網頁搜尋 API、完整多語影集辨識、PTT／Dcard 覆蓋及正式排名評估。此狀態不表示 PR 已合併 main。
 > 本 README 區分「已確定需求」與「預定功能」，不將規劃當成成果。
 
 ## Contents
@@ -195,18 +198,21 @@ PTT、Dcard、Wikipedia、TMDB、Rotten Tomatoes、豆瓣與官方串流服務�
 
 ## 7. 進度看板
 
-**最後文件更新：2026-11-03。此表只紀錄已驗證的工作，不能把計畫當作完工。**
+**最後文件更新：2026-11-29。此表只紀錄已驗證的工作，不能把計畫當作完工。以下成果在功能分支上，尚未合併 main。**
 
 | Item | Status | Evidence |
 |:--|:--|:--|
 | 專題主題與十項方向 | 完成 | [PROJECT_SPEC](docs/PROJECT_SPEC.md) |
 | 多語言需求與搜尋規則 | 完成規劃 | [PROJECT_SPEC](docs/PROJECT_SPEC.md) |
 | 開發及測試分期 | 完成規劃 | [ROADMAP](docs/ROADMAP.md) |
-| Java/Maven 基礎架構 | 原始碼已上傳，編譯待驗證 | [pom.xml](pom.xml)、[src](src) |
-| 基本本地 Inverted Index | 已新增 Java 實作及測試原始碼 | [indexing](src/main/java/com/group12/tvsearch/indexing) |
-| TMDB 與外部搜尋整合 | 待開發 | — |
-| Smart Ranking 自動測試 | 待開發 | — |
-| AI Fallback 與搜尋 UI | 待開發 | — |
+| Java/Maven 基礎架構 | 完成：本機 clean verify 224 個測試通過（2026-11-29） | [pom.xml](pom.xml)、[src](src) |
+| 本地 Inverted Index、URL 去重、PriorityQueue 排名 | 完成並有自動測試 | [ALGORITHM_VALIDATION](docs/ALGORITHM_VALIDATION.md) |
+| SQLite 與 3 部人工核對多語影集 | 完成 | [CURATED_COLLECTION](docs/CURATED_COLLECTION.md) |
+| TMDB 影集資訊區 | 完成：Breaking Bad 即時辨識已實測 | [TMDB_LIVE_RUNBOOK](docs/TMDB_LIVE_RUNBOOK.md) |
+| TMDB 熱門 500 部基本資料 | 完成：2026-11-16 實際匯入 500 部，英文／原文名稱可搜尋；中文等別名待補 | [POPULAR_CATALOG](docs/POPULAR_CATALOG.md) |
+| 網頁搜尋（Brave） | 部分：假資料版介面與排名完成；真實連線待選定方案與金鑰 | [BRAVE_SEARCH_FIXTURE](docs/BRAVE_SEARCH_FIXTURE.md) |
+| 搜尋介面（追劇雷達 DramaRadar） | 完成：分類頁籤、分數說明、手機窄版 | [static](src/main/resources/static) |
+| AI Fallback | 待開發 | — |
 | 期末展示與評估 | 待開發 | — |
 
 ## 8. 預計的程式架構
@@ -328,3 +334,11 @@ DS_Group12/
 <div align="center">
 <sub>Group 12 · Data Structures Project · Designed for explainable, multilingual TV-series retrieval</sub>
 </div>
+
+## Stage 1 local-search demo (2026-11-03)
+
+The local index is now connected to the service/API and category UI on the feature branch. Twelve fictional, self-authored documents have working local links and explicit LOCAL_DEMO labels. External search/TMDB/SQLite/AI remain unimplemented. See [local runbook](docs/LOCAL_DEMO.md), [execution backlog](docs/EXECUTION_BACKLOG.md), [contract](docs/LOCAL_SEARCH_CONTRACT.md), and [source policy](docs/SOURCE_POLICY.md). Earlier Stage 0 descriptions above are historical baseline statements; this section records the incremental local implementation. Use the Maven Wrapper: Windows .\mvnw.cmd test; Unix ./mvnw test. Test evidence is in [stage report](notes/stage-reports/stage0-local-search-report.md).
+
+## Checked real-series collection (2026-11-04)
+
+An opt-in SQLite-backed mode now searches three real series across verified Traditional/Simplified Chinese, English, Japanese and Korean names. Results link to checked Wikipedia views with project-authored short notes; no article bodies are copied and no live search is implied. Full local clean verify passes 118 tests. See [collection runbook and source evidence](docs/CURATED_COLLECTION.md). Earlier Stage 0/1 descriptions above are historical; external provider coverage, live TMDB verification, retries/AI and final evaluation remain incomplete.

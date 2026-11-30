@@ -1,0 +1,72 @@
+# 任務 A：整合、付費服務開通與基礎搭建、網頁搜尋
+
+負責人：A（Allison，jl09dev）。先讀 `CONTRIBUTING.md`、`docs/STATUS.md` 與 `docs/PROJECT_SPEC.md`。
+
+**第 0 階段（整合）必須最先完成並合併**，B、C、D 才能開始寫程式。
+**Brave 與 AI 的金鑰只由 A 申請、只存在 A 的電腦。** 組員一律用假資料開發；真實服務的驗證由 A 在整合時進行。
+
+---
+
+## 第 0 階段：把分支鏈合併進 main（分支 `A/team-rules`）
+
+1. 這個分支已經疊在最新的 `nightly/2026-11-29-url-canonical-tests` 上，並加入本規則與四份任務檔。
+2. 在 GitHub 開 PR：`A/team-rules` → `main`，標題「A: 整合 11/3–11/29 功能分支並加入團隊規則」。
+3. 等 Java CI 通過；本機 `.\mvnw.cmd clean verify` 再跑一次，記下測試數量。
+4. 這個 PR 用 **Create a merge commit** 合併（保留 Codex／nightly 的 commit 歷史；之後的 PR 才用 Squash）。
+5. 合併後到 PR #1–#11 各留言「已透過整合 PR 合併進 main」並關閉；舊分支先保留，期末後再刪。
+6. 在群組通知 B、C、D：`git checkout main && git pull` 後開工。
+7. 在 GitHub 開 Labels：`question`、`shared-change`、`bug`；把 B、C、D 的姓名與帳號填進 `CONTRIBUTING.md` 第 1 節。
+
+**驗收**：`main` 的 README 顯示追劇雷達；`clean verify` 通過；B、C、D 都能從 `main` 開分支。
+
+## 第 0 階段同時進行：課程規準（P0-03）
+
+- 向老師／助教取得 2026 年的：期末評分規準、demo 日期與形式、報告與程式上傳期限、是否一定要有 Tree／BFS／HTML 解析、是否要和 LLM 比較、AI 工具揭露方式。
+- 結果寫進 `docs/STATUS.md`，並通知 C（網站樹）與 D（報告、LLM 比較）。課程網站目前只有 2023 年版本，不能直接當成今年的規準。
+
+---
+
+## 第 0.5 階段：付費服務開通與基礎搭建（分支 `A/live-foundation`）
+
+目標：在 A 的電腦上用真實 Brave 與 AI 跑通最小流程，確認可行後，C 再把補救流程做完整。
+
+### 開通（A 本人操作，不經過 AI）
+1. Brave Search API：讀最新條款與方案，確認可否顯示、混合、重新排序結果與快取限制，寫進 `docs/SOURCE_POLICY.md`；申請金鑰並在後台設定每月上限。
+2. AI API：和全組確認使用哪一家與預算，申請金鑰並在後台設定每月花費上限。
+3. 兩個金鑰只設在自己電腦的環境變數（名稱見 `.env.example`），不要貼進任何 AI 對話。
+
+### 基礎搭建（可交給本機 Claude Code，只做到能小範圍測試）
+1. `BraveHttpTransport`（實作現有 `BraveTransport`）與 `brave-live` 選項：金鑰從環境變數讀取、逾時、每次搜尋最多 1 個 Brave 請求、429／錯誤誠實回傳、不重試。
+2. 新資料夾 `ai/`：`AiFallbackService` 的真實實作，每次搜尋最多 1 次 AI 請求，只要求回傳 1–3 個候選影集名稱或關鍵字（固定 JSON 格式），格式錯誤或逾時就回傳空清單。
+3. 最小補救流程（之後由 C 的完整版取代）：**辨識不到影集時**呼叫 AI 一次，對每個候選用 Brave 重新搜尋，有結果的候選以「可能是：○○（AI 推測）」顯示；都沒有就誠實顯示找不到與建議。
+4. 用量上限：每次啟動程式後 Brave 與 AI 各有呼叫次數上限（設定值，預設保守），超過就停用並顯示原因。
+5. `.env.example` 加入變數名稱；全部用假的 transport／假 AI 寫測試，測試不連網路。
+
+**驗收（A 在自己電腦實測並截圖）**：Breaking Bad 出現真實網頁結果且沒有呼叫 AI；「獄方」呼叫 AI 一次並顯示標示為 AI 推測的候選結果；「芒果」不會被水果網頁擋住而略過 AI；拔掉金鑰時誠實顯示未連接；`clean verify` 通過。
+
+完成後在 `docs/STATUS.md` 記錄實測結果與花費，通知 C 在這個基礎上做完整補救流程。
+
+---
+
+## 第 1 階段：網頁結果混入各模式（P2-05，分支 `A/merge-web-results`）
+
+- 目前只有 demo 模式在本地沒結果時才查網頁。改成 curated／popular 模式也能把網頁結果和本地結果一起去重、排名。
+- 每筆結果保留來源標記（本地／網頁／AI 推測），介面上看得出來。
+- 先用 `brave-fixture` 測試，再用 `brave-live` 實測。
+
+**驗收**：popular 模式搜尋 Squid Game，同時出現影集資訊與網頁結果，同一網址只出現一次。
+
+## 第 1 階段：PTT／Dcard 覆蓋實測
+
+- 依 `docs/SOURCE_POLICY.md` 的 20 筆實驗（5 部影集 × 4 種查詢），用 `brave-live` 實際查詢並記錄網域、相關性、延遲與請求數。
+- 只記錄搜尋 API 回傳的資料，不另外抓取網頁內容。結果交給 D 寫進報告。
+
+---
+
+## 第 2 階段：整合與展示
+
+- 依 `CONTRIBUTING.md` 第 10 節審核並合併 B、C、D 的 PR。
+- 把 C 的完整補救流程（`fallback/`）接進 `DefaultSearchService`，取代第 0.5 階段的最小流程；把 B 的別名辨識接進 popular 模式（若需要改共用檔案）。
+- 用 D 的題庫在自己電腦跑一次真實服務評估（組員沒有金鑰），結果交給 D。
+- 準備 demo 環境並跑完整流程：中文／日文／韓文查詢 → 辨識影集 → 本地＋網頁結果 → 分類切換 → 辨識不到時 AI 補救 → 「可能是」候選或誠實的找不到。
+- 彙整四人的報告段落，最後檢查報告和程式一致。
