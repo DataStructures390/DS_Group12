@@ -138,7 +138,8 @@ public final class FallbackIntegration {
             actor.selectedPersonId()==null?"":c.participation().label())).toList();
         String message=outcome.message()+(problem.get()==null?"":" "+problem.get());
         if(formal.stream().anyMatch(r -> r.source().startsWith("BRAVE"))) message+=" "+web.resultNotice();
-        else if(formal.isEmpty() && problem.get()==null) message+=" "+web.emptyNotice();
+        else if(formal.isEmpty() && candidates.isEmpty() && problem.get()==null)
+            message+=" "+(web.sampleQueries().isEmpty()?"本次未取得通過作品驗證的網頁。":web.emptyNotice());
         var traces=outcome.trace().stream().map(t -> t.stage()==Stage.AI_SUGGEST && aiCalls.get()==0
             ? new Trace(t.stage(),t.query(),t.verifiedResults(),"未送出 AI 請求（未啟用、無金鑰或額度不足）。") : t).toList();
         String status=actor.status().equals("INVALID_SELECTION")?"INVALID_SELECTION"
