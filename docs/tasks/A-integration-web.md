@@ -64,6 +64,19 @@
 
 **先問老師**：「加上 Tavily」是只用搜尋，還是也要用 Extract（抓網頁內文）、Map／Crawl（找子連結）做網站樹。答案寫進 `docs/STATUS.md` 並通知 C。
 
+## 第 1 階段：TMDB 翻譯資料來源（給 B，分支 `A/tmdb-translations`，最優先）
+
+熱門 500 部目前只存原名與英文名，所以「絕命毒師」這類譯名搜不到。改用 TMDB 自己的翻譯資料自動補齊，不再靠人工一部一部查。
+
+1. 在 `TmdbClient` 加兩個方法（預設回傳空清單，`NoOpTmdbClient` 不用改）：
+   - `tvTranslations(tvId)`：`GET /tv/{id}/translations`，回傳每個語言／地區（例如 zh-TW、zh-CN、zh-HK、ja-JP、ko-KR）的劇名。
+   - `tvAlternativeTitles(tvId)`：`GET /tv/{id}/alternative_titles`，回傳各地區別名與類型。
+2. `HttpTmdbClient` 實作：沿用現有金鑰、逾時與錯誤處理；空白劇名略過；不重試。
+3. 提供假實作或假資料（3 部影集、含缺語言與同名的情況，標「[假資料]」），讓 B 不需要金鑰就能開發與測試。
+4. 沿用 11/16 熱門匯入的 TMDB 使用條件與 6 個月保存期限；500 部 × 2 次約 1,000 個請求，遵守 TMDB 速率限制。
+
+**這一項要盡早合併**，B 的翻譯匯入依賴它。
+
 ## 第 1 階段：演員作品資料來源（給 B，分支 `A/tmdb-person-source`）
 
 B 要做「搜尋演員名字，列出他演過的影集」。TMDB 程式與金鑰在 A，所以由 A 先提供資料來源，B 再做辨識邏輯：
