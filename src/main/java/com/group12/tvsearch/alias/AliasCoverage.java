@@ -54,7 +54,9 @@ public final class AliasCoverage {
     private final Map<String, Set<Long>> shared = new TreeMap<>();
     private final List<Comparison> comparisons = new ArrayList<>();
     private int titled;
-    private int checkedSeries;
+    private final Map<String, Integer> gapFilled = new HashMap<>();
+    private int benchmarkSeries;
+    private int gapFillSeries;
 
     public AliasCoverage(PopularCatalogStore catalog, AliasCatalog checkedAliases) throws SQLException {
         var snapshot = catalog.snapshot();
@@ -68,7 +70,8 @@ public final class AliasCoverage {
         snapshot.series().forEach(s -> { local.add(s.id()); identities.put(s.id(), s); });
         var checked = checkedAliases.restrictedTo(local);
         titled = titles.size();
-        checkedSeries = (int) checked.aliases().stream().map(VerifiedAlias::tmdbTvId).distinct().count();
+        benchmarkSeries = seriesCount(checked, false);
+        gapFillSeries = seriesCount(checked, true);
 
         Map<String, int[]> counts = new HashMap<>();
         TAGS.forEach(tag -> counts.put(tag, new int[3]));
@@ -90,16 +93,25 @@ public final class AliasCoverage {
                 if (!translated.isEmpty()) count[0]++;
                 if (!translated.isEmpty() || !original.isEmpty()) count[1]++;
                 if (!translated.isEmpty() || !original.isEmpty() || !verified.isEmpty()) count[2]++;
+                if (translated.isEmpty() && original.isEmpty() && !verified.isEmpty() && aliases.stream()
+                        .filter(a -> tag.equals(COMPARED.get(a.language()))).allMatch(VerifiedAlias::gapFill))
+                    gapFilled.merge(tag, 1, Integer::sum);
                 var all = new TreeSet<>(translated);
                 all.addAll(original);
                 all.addAll(verified);
                 names.put(tag, all);
             }
             series.add(new SeriesNames(entry.id(), entry.displayTitle(), names, imported.contains(entry.id())));
-            compare(entry, identity, rows, aliases);
+            // Names added where TMDB had none cannot show whether TMDB is right (decided 2026-12-02).
+            compare(entry, identity, rows, aliases.stream().filter(a -> !a.gapFill()).toList());
         }
         counts.forEach((tag, n) -> coverage.put(tag, new Coverage(n[0], n[1], n[2])));
         owners.forEach((name, ids) -> { if (ids.size() > 1) shared.put(name, Set.copyOf(ids)); });
+    }
+
+    private static int seriesCount(AliasCatalog catalog, boolean gapFill) {
+        return (int) catalog.aliases().stream().filter(a -> a.gapFill() == gapFill)
+            .map(VerifiedAlias::tmdbTvId).distinct().count();
     }
 
     private void own(Map<String, Set<Long>> owners, String title, long id) {
@@ -172,6 +184,9 @@ public final class AliasCoverage {
     public Map<String, Set<Long>> sharedNames() { return Map.copyOf(shared); }
     public List<Comparison> comparisons() { return List.copyOf(comparisons); }
     public int titledCount() { return titled; }
-    public int checkedSeriesCount() { return checkedSeries; }
+    public int benchmarkSeriesCount() { return benchmarkSeries; }
+    public int gapFillSeriesCount() { return gapFillSeries; }
+    /** Series that have a name in this language only because of a gap-filling alias. */
+    public int gapFilled(String tag) { return gapFilled.getOrDefault(tag, 0); }
     public long notImportedCount() { return series.stream().filter(s -> !s.imported()).count(); }
 }
