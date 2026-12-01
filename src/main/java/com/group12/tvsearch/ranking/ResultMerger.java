@@ -2,21 +2,30 @@ package com.group12.tvsearch.ranking;
 
 import com.group12.tvsearch.model.SearchResult;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.net.URI;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
 
-/** First occurrence wins. Normalize host/default port/fragments, preserving query semantics. */
+/** Highest weighted score wins; ties and URL positions retain first occurrence order. */
 @Component
 public class ResultMerger {
     public List<SearchResult> deduplicate(List<SearchResult> candidates) {
-        Set<String> seen = new HashSet<>();
-        List<SearchResult> unique = new ArrayList<>();
+        var seen = new HashSet<String>();
+        var positions = new HashMap<String, Integer>();
+        var unique = new ArrayList<SearchResult>();
+        var ranking = new RankingAlgorithm();
         for (SearchResult candidate : candidates) {
-            if (seen.add(canonicalUrl(candidate.url()))) unique.add(candidate);
+            String url = canonicalUrl(candidate.url());
+            if (seen.add(url)) {
+                positions.put(url, unique.size());
+                unique.add(candidate);
+            } else {
+                int position = positions.get(url);
+                if (ranking.score(candidate) > ranking.score(unique.get(position))) unique.set(position, candidate);
+            }
         }
         return unique;
     }

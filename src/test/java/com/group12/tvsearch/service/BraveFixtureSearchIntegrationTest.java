@@ -20,8 +20,8 @@ class BraveFixtureSearchIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("RESULTS_FROM_PROVIDER"))
             .andExpect(jsonPath("$.message", containsString("假資料")))
-            // 8 fixture items: 1 duplicate URL and 1 ftp URL removed
-            .andExpect(jsonPath("$.results.length()").value(6))
+            // Original and one checked Chinese alias are merged before deduplication / Top-K.
+            .andExpect(jsonPath("$.results.length()").value(9))
             .andExpect(jsonPath("$.results[*].result.source", everyItem(is("BRAVE_FIXTURE"))))
             .andExpect(jsonPath("$.results[*].result.url", everyItem(not(startsWith("ftp:")))))
             .andExpect(jsonPath("$.results[0].result.url")
@@ -30,7 +30,7 @@ class BraveFixtureSearchIntegrationTest {
 
     @Test void categoryFilterAppliesToProviderResults() throws Exception {
         mvc.perform(get("/api/search").param("q", "Breaking Bad").param("category", "PROFESSIONAL_REVIEW"))
-            .andExpect(jsonPath("$.results.length()").value(1))
+            .andExpect(jsonPath("$.results.length()").value(2))
             .andExpect(jsonPath("$.results[0].result.category").value("PROFESSIONAL_REVIEW"));
     }
 

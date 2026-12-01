@@ -10,6 +10,9 @@ import com.group12.tvsearch.model.SearchResult;
 import com.group12.tvsearch.model.WebSearchOutcome;
 import java.util.ArrayList;
 import com.group12.tvsearch.query.QueryProcessor;
+import com.group12.tvsearch.query.KeywordExpander;
+import com.group12.tvsearch.sources.NoOpWebSearchClient;
+import org.springframework.beans.factory.annotation.Value;
 import com.group12.tvsearch.ranking.RankingAlgorithm;
 import com.group12.tvsearch.ranking.ResultMerger;
 import com.group12.tvsearch.sources.WebSearchClient;
@@ -22,7 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
-/** Local demonstration first; external NoOp behavior remains explicit. */
+/** Merge local and bounded web candidates; external NoOp behavior remains explicit. */
 @Service
 public class DefaultSearchService implements SearchService {
     /** Upper bound for returned results; also the candidate pool requested from web search. */
@@ -38,6 +41,8 @@ public class DefaultSearchService implements SearchService {
     private final Optional<PopularSearchProvider> popular;
     private final AiSuggester ai;
     private final SeriesRecognizer recognizer;
+    private final KeywordExpander expander;
+    private final int maxExtraQueries;
     /** Results kept per confirmed AI candidate; the formal list keeps the requested limit. */
     static final int MAX_AI_CANDIDATE_RESULTS = 3;
 
@@ -62,16 +67,29 @@ public class DefaultSearchService implements SearchService {
                                 ResultMerger merger, RankingAlgorithm ranking,
                                 LocalSearchProvider local, Optional<CuratedSearchProvider> curated,
                                 Optional<PopularSearchProvider> popular) {
-        this(web, processor, merger, ranking, local, curated, popular,
+        // Legacy collection-only callers remain offline; Spring uses the full constructor below.
+        this(curated.isPresent() || popular.isPresent() ? new NoOpWebSearchClient() : web,
+            processor, merger, ranking, local, curated, popular,
             new NoOpAiSuggester(), query -> SeriesRecognizer.Recognition.UNAVAILABLE);
+    }
+
+    public DefaultSearchService(WebSearchClient web, QueryProcessor processor,
+                                ResultMerger merger, RankingAlgorithm ranking,
+                                LocalSearchProvider local, Optional<CuratedSearchProvider> curated,
+                                Optional<PopularSearchProvider> popular,
+                                AiSuggester ai, SeriesRecognizer recognizer) {
+        this(web, processor, merger, ranking, local, curated, popular, ai, recognizer, q -> List.of(), 1);
     }
 
     @Autowired
     public DefaultSearchService(WebSearchClient web, QueryProcessor processor,
                                 ResultMerger merger, RankingAlgorithm ranking,
                                 LocalSearchProvider local, Optional<CuratedSearchProvider> curated,
-                                Optional<PopularSearchProvider> popular,
-                                AiSuggester ai, SeriesRecognizer recognizer) {
+                                Optional<PopularSearchProvider> popular, AiSuggester ai, SeriesRecognizer recognizer,
+                                KeywordExpander expander,
+                                @Value("${search.web.max-extra-queries:1}") int maxExtraQueries) {
+        if (maxExtraQueries < 0 || maxExtraQueries > 5)
+            throw new IllegalArgumentException("額外搜尋次數必須介於 0 與 5。");
         this.web = web;
         this.processor = processor;
         this.merger = merger;
@@ -81,6 +99,8 @@ public class DefaultSearchService implements SearchService {
         this.popular = popular;
         this.ai = ai;
         this.recognizer = recognizer;
+        this.expander = expander;
+        this.maxExtraQueries = maxExtraQueries;
     }
 
     @Override
@@ -100,10 +120,17 @@ public class DefaultSearchService implements SearchService {
                     "請使用 " + MAX_QUERY_LENGTH + " 字以內的影集名稱或關鍵字。", List.of());
         }
         int boundedLimit = Math.max(1, Math.min(MAX_LIMIT, limit));
-        if (popular.isPresent()) return popular.get().search(query, boundedLimit, category);
-        if (curated.isPresent()) return curated.get().search(query, boundedLimit, category);
-        List<SearchResult> localCandidates = local == null ? List.of() : local.search(normalized);
-        if (!localCandidates.isEmpty()) {
+        // Preserve the existing offline mode, including its statuses, notices and category behavior.
+        if (web instanceof NoOpWebSearchClient && (popular.isPresent() || curated.isPresent())) {
+            return popular.isPresent() ? popular.get().search(query, boundedLimit, category)
+                : curated.get().search(query, boundedLimit, category);
+        }
+        SearchResponse collection = popular.isPresent() ? popular.get().search(query, MAX_LIMIT, null)
+            : curated.isPresent() ? curated.get().search(query, MAX_LIMIT, null) : null;
+        List<SearchResult> localCandidates = collection != null
+            ? collection.results().stream().map(ScoredSearchResult::result).toList()
+            : local == null ? List.of() : local.search(normalized);
+        if (web instanceof NoOpWebSearchClient && !localCandidates.isEmpty()) {
             List<SearchResult> filtered = localCandidates.stream()
                     .filter(r -> category == null || r.category() == category).toList();
             return new SearchResponse(query, filtered.isEmpty() ? "NO_RESULTS" : "LOCAL_DEMO_RESULTS",
@@ -113,20 +140,47 @@ public class DefaultSearchService implements SearchService {
         // Ask for the widest candidate pool so category filtering and URL de-duplication
         // happen before Top-K; the web client clamps this to its own per-request maximum.
         WebSearchOutcome primary = web.searchOutcome(normalized, MAX_LIMIT);
+        List<SearchResult> combined = new ArrayList<>(localCandidates);
+        combined.addAll(primary.results());
+        String expansionProblem = null;
+        if (!primary.failed() && !(web instanceof NoOpWebSearchClient) && maxExtraQueries > 0) {
+            var seen = new java.util.HashSet<String>();
+            seen.add(normalized);
+            int extra = 0;
+            for (String title : expander.expand(normalized)) {
+                String expanded = processor.normalize(title);
+                if (expanded.isBlank() || !seen.add(expanded)) continue;
+                if (extra++ >= maxExtraQueries) break;
+                WebSearchOutcome outcome = web.searchOutcome(expanded, MAX_LIMIT);
+                if (outcome.failed()) {
+                    expansionProblem = "額外搜尋失敗，已保留原查詢結果：" + outcome.problem();
+                    break;
+                }
+                combined.addAll(outcome.results());
+            }
+        }
         Fallback fallback = aiFallback(query, normalized, primary, category);
+        if (!combined.isEmpty()) {
+            var filtered = combined.stream().filter(r -> category == null || r.category() == category).toList();
+            var ranked = ranking.rank(merger.deduplicate(filtered), boundedLimit);
+            String message = collection == null ? localCandidates.isEmpty() ? "" : "本地虛構示範資料；不是即時網頁結果。"
+                : collection.message().replace("；尚未接上即時網頁搜尋。", "。");
+            boolean hasWebResults = combined.size() > localCandidates.size();
+            message += (message.isEmpty() ? "" : " ") + (primary.failed() ? primary.problem()
+                : hasWebResults ? web.resultNotice() : web.emptyNotice());
+            if (expansionProblem != null) message += " " + expansionProblem;
+            String status = collection != null && "AMBIGUOUS_SERIES".equals(collection.status()) ? collection.status()
+                : ranked.isEmpty() ? "NO_RESULTS" : hasWebResults ? "RESULTS_FROM_PROVIDER"
+                : collection == null ? "LOCAL_DEMO_RESULTS" : collection.status();
+            return new SearchResponse(query, status, message, ranked, fallback.candidates(), fallback.notice());
+        }
         if (primary.failed()) {
             return new SearchResponse(query, "NO_LIVE_SEARCH", "沒有符合的本地文件；" + primary.problem(),
                     List.of(), fallback.candidates(), fallback.notice());
         }
-        if (primary.results().isEmpty()) {
-            return new SearchResponse(query, "NO_LIVE_SEARCH", "沒有符合的本地文件；" + web.emptyNotice(),
+        return new SearchResponse(query, "NO_LIVE_SEARCH", "沒有符合的本地文件；" + web.emptyNotice()
+                    + (expansionProblem == null ? "" : " " + expansionProblem),
                     List.of(), fallback.candidates(), fallback.notice());
-        }
-        List<SearchResult> filtered = primary.results().stream()
-                .filter(r -> category == null || r.category() == category).toList();
-        return new SearchResponse(query, filtered.isEmpty() ? "NO_RESULTS" : "RESULTS_FROM_PROVIDER",
-                web.resultNotice(), ranking.rank(merger.deduplicate(filtered), boundedLimit),
-                fallback.candidates(), fallback.notice());
     }
 
     private record Fallback(List<AiCandidateResult> candidates, String notice) {
@@ -146,6 +200,8 @@ public class DefaultSearchService implements SearchService {
         if (primary.failed()) return Fallback.none("網頁搜尋未連接，無法確認 AI 候選，略過 AI 補救。");
         SeriesRecognizer.Recognition recognition = recognizer.recognize(query);
         if (recognition == SeriesRecognizer.Recognition.RECOGNIZED) return Fallback.none(null);
+        if (recognition == SeriesRecognizer.Recognition.AMBIGUOUS)
+            return Fallback.none("此名稱對應多個影集，請先確認作品；不執行 AI 補救。");
         if (recognition == SeriesRecognizer.Recognition.UNAVAILABLE) {
             return Fallback.none("影集辨識未啟用或暫時無法使用（需開啟 TMDB），略過 AI 補救。");
         }
@@ -154,7 +210,7 @@ public class DefaultSearchService implements SearchService {
         if (suggestion.candidates().isEmpty()) return Fallback.none("辨識不到影集；AI 沒有提出可能的影集。");
         List<AiCandidateResult> confirmed = new ArrayList<>();
         String stopped = null;
-        for (String candidate : suggestion.candidates()) {
+        for (String candidate : suggestion.candidates().stream().limit(3).toList()) {
             WebSearchOutcome outcome = web.searchOutcome(processor.normalize(candidate), MAX_LIMIT);
             if (outcome.failed()) {
                 stopped = outcome.problem();

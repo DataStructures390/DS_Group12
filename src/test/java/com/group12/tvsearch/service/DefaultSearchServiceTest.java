@@ -11,6 +11,87 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class DefaultSearchServiceTest {
+    private DefaultSearchService expanding(com.group12.tvsearch.sources.WebSearchClient web,
+            com.group12.tvsearch.query.KeywordExpander expander, int extra) {
+        return new DefaultSearchService(web, new QueryProcessor(), new ResultMerger(), new RankingAlgorithm(),
+            null, java.util.Optional.empty(), java.util.Optional.empty(), new com.group12.tvsearch.ai.NoOpAiSuggester(),
+            q -> com.group12.tvsearch.ai.SeriesRecognizer.Recognition.UNAVAILABLE, expander, extra);
+    }
+
+    @Test void expansionUsesCheckedBeanAndKeepsHigherScoringDuplicate() throws Exception {
+        var calls = new java.util.ArrayList<String>();
+        var original = new SearchResult("https://show.example/a", "[假資料] original", "", "BRAVE",
+            ResultCategory.SERIES_INFORMATION, 10, 10, 0, 0);
+        var expanded = new SearchResult("https://SHOW.example:443/a#cast", "[假資料] expanded", "", "BRAVE",
+            ResultCategory.SERIES_INFORMATION, 100, 100, 0, 0);
+        var service = expanding((q, limit) -> {
+            calls.add(q); return List.of(q.equals("絕命毒師") ? original : expanded);
+        }, new com.group12.tvsearch.alias.AliasKeywordExpander(com.group12.tvsearch.alias.AliasCatalog.fromClasspath()), 1);
+        var response = service.search("絕命毒師", 10);
+        assertEquals(List.of("絕命毒師", "breaking bad"), calls);
+        assertEquals(List.of(expanded), response.results().stream().map(r -> r.result()).toList());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 1, 2, 5})
+    void expansionIsBoundedAndDoesNotRepeatOriginalOrDuplicateTerms(int extra) {
+        var calls = new java.util.ArrayList<String>();
+        var service = expanding((q, limit) -> { calls.add(q); return List.of(); },
+            q -> List.of("q", " ", " A ", "a", "B", "C", "D", "E", "F"), extra);
+        service.search("q", 10);
+        assertEquals(1 + extra, calls.size());
+        assertEquals(calls.size(), new java.util.HashSet<>(calls).size());
+    }
+
+    @Test void failedExpansionRetainsOriginalResultsAndDoesNotRetry() {
+        var calls = new java.util.ArrayList<String>();
+        var page = new SearchResult("https://show.example/a", "[假資料] original", "", "BRAVE",
+            ResultCategory.SERIES_INFORMATION, 100, 100, 0, 0);
+        com.group12.tvsearch.sources.WebSearchClient web = new com.group12.tvsearch.sources.WebSearchClient() {
+            public List<SearchResult> search(String q, int limit) { throw new AssertionError(); }
+            public com.group12.tvsearch.model.WebSearchOutcome searchOutcome(String q, int limit) {
+                calls.add(q);
+                return q.equals("q") ? com.group12.tvsearch.model.WebSearchOutcome.ok(List.of(page))
+                    : com.group12.tvsearch.model.WebSearchOutcome.failed("網頁搜尋額度已用完");
+            }
+        };
+        var response = expanding(web, q -> List.of("a", "b"), 2).search("q", 10);
+        assertEquals(List.of("q", "a"), calls);
+        assertEquals(page, response.results().get(0).result());
+        assertTrue(response.message().contains("額外搜尋失敗"));
+        assertTrue(response.message().contains("網頁搜尋額度已用完"));
+    }
+
+    @Test void unknownAndAmbiguousAliasesUseOriginalQueryOnly() throws Exception {
+        var calls = new java.util.ArrayList<String>();
+        var service = expanding((q, limit) -> { calls.add(q); return List.of(); },
+            new com.group12.tvsearch.alias.AliasKeywordExpander(com.group12.tvsearch.alias.AliasCatalog.fromClasspath()), 1);
+        service.search("[假資料] unknown name", 10);
+        assertEquals(List.of("[假資料] unknown name"), calls);
+        calls.clear();
+        expanding((q, limit) -> { calls.add(q); return List.of(); }, q -> List.of(), 1).search("[假資料] 同名劇", 10);
+        assertEquals(List.of("[假資料] 同名劇"), calls);
+    }
+    @Test void curatedResultsSurviveWebBudgetExhaustionWithExplicitNotice() {
+        var curated = org.mockito.Mockito.mock(com.group12.tvsearch.sources.CuratedSearchProvider.class);
+        var local = new SearchResult("https://catalog.example/a", "[假資料] local", "", "CURATED_LOCAL",
+            ResultCategory.SERIES_INFORMATION, 100, 100, 0, 0);
+        org.mockito.Mockito.when(curated.search(org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.isNull())).thenReturn(
+                new SearchResponse("q", "CURATED_LOCAL_RESULTS", "本地資料", new RankingAlgorithm().rank(List.of(local), 50)));
+        com.group12.tvsearch.sources.WebSearchClient web = new com.group12.tvsearch.sources.WebSearchClient() {
+            public List<SearchResult> search(String q, int limit) { return List.of(); }
+            public com.group12.tvsearch.model.WebSearchOutcome searchOutcome(String q, int limit) {
+                return com.group12.tvsearch.model.WebSearchOutcome.failed("網頁搜尋額度已用完");
+            }
+        };
+        var service = new DefaultSearchService(web, new QueryProcessor(), new ResultMerger(), new RankingAlgorithm(),
+            null, java.util.Optional.of(curated), java.util.Optional.empty(), new com.group12.tvsearch.ai.NoOpAiSuggester(),
+            q -> com.group12.tvsearch.ai.SeriesRecognizer.Recognition.UNAVAILABLE, q -> List.of(), 1);
+        var response = service.search("q", 10);
+        assertEquals(List.of(local), response.results().stream().map(r -> r.result()).toList());
+        assertTrue(response.message().contains("網頁搜尋額度已用完"));
+    }
     @Test
     void overlongQueryIsRejectedBeforeAnyProviderRequest() {
         int[] calls = {0};

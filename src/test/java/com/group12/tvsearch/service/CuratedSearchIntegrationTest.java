@@ -30,6 +30,20 @@ class CuratedSearchIntegrationTest {
     }
     @Autowired SearchService service;
     @Autowired MockMvc mvc;
+    @Autowired com.group12.tvsearch.sources.CuratedSearchProvider curated;
+
+    @Test void collectionBannerDescribesConfiguredWebSearchWithoutChangingOfflineNotice() {
+        var offline = new com.group12.tvsearch.controller.CollectionController(java.util.Optional.of(curated),
+            java.util.Optional.empty(), false);
+        var fixture = new com.group12.tvsearch.controller.CollectionController(java.util.Optional.of(curated),
+            java.util.Optional.empty(), false, new com.group12.tvsearch.sources.WebSearchClient() {
+                public java.util.List<com.group12.tvsearch.model.SearchResult> search(String q, int limit) { return java.util.List.of(); }
+                public java.util.List<String> sampleQueries() { return java.util.List.of("[假資料] query"); }
+                public String resultNotice() { return "[假資料] 網頁來源"; }
+            });
+        assertTrue(fixture.info().message().contains("網頁部分：[假資料] 網頁來源"));
+        assertFalse(offline.info().message().contains("網頁部分"));
+    }
 
     @ParameterizedTest
     @CsvSource({"Breaking Bad,100001", "絕命毒師,100001", "绝命毒师,100001", "ブレイキング・バッド,100001", "브레이킹 배드,100001",

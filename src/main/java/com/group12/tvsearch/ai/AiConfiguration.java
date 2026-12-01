@@ -37,6 +37,7 @@ public class AiConfiguration {
     SeriesRecognizer seriesRecognizer(VerifiedSeriesResolver resolver,
                                       @Value("${metadata.tmdb.enabled:false}") boolean tmdbEnabled) {
         return query -> {
+            if (resolver.isAmbiguous(query)) return SeriesRecognizer.Recognition.AMBIGUOUS;
             if (!tmdbEnabled) return SeriesRecognizer.Recognition.UNAVAILABLE;
             try {
                 return resolver.resolve(query).isPresent()
