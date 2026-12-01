@@ -31,6 +31,7 @@ public class PopularSearchProvider {
     private final RankingAlgorithm ranking = new RankingAlgorithm();
     private final int count;
     private final long aliasedCount;
+    private final long tmdbTitledCount;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PopularSearchProvider(@Value("${search.popular.database:data/tmdb-popular.sqlite}") String database)
@@ -43,7 +44,10 @@ public class PopularSearchProvider {
         this(store, AliasCatalog.empty());
     }
 
-    /** Checked aliases stay in memory; the TMDB cache database is never modified by them. */
+    /**
+     * Checked aliases stay in memory; the TMDB cache database is never modified by them. A name that
+     * is both checked and from TMDB is one candidate; a name of several series keeps all of them.
+     */
     public PopularSearchProvider(PopularCatalogStore store, AliasCatalog aliasCatalog) throws SQLException {
         this.store = store;
         var snapshot = store.snapshot();
@@ -65,6 +69,13 @@ public class PopularSearchProvider {
         localAliases.forEach(alias -> aliases.computeIfAbsent(
             processor.normalize(alias.title()), ignored -> new HashSet<>()).add(identities.get(alias.tmdbTvId())));
         aliasedCount = localAliases.stream().map(alias -> alias.tmdbTvId()).distinct().count();
+        var tmdbTitles = PopularTranslationStore.load(store);
+        tmdbTitles.forEach(title -> {
+            var series = identities.get(title.seriesId());
+            if (series != null) aliases.computeIfAbsent(
+                processor.normalize(title.title()), ignored -> new HashSet<>()).add(series);
+        });
+        tmdbTitledCount = tmdbTitles.stream().map(PopularTranslationStore.Title::seriesId).distinct().count();
         examples = snapshot.series().stream().limit(3).map(Series::originalTitle).toList();
     }
 
@@ -80,7 +91,9 @@ public class PopularSearchProvider {
     public String description() {
         return "TMDB 熱門候選中已通過範圍檢查的 " + count
             + " 部影集基本資料；本地快取，只有影集資訊分類。其中 " + aliasedCount
-            + " 部另有已查核的多語別名；尚未接上即時網頁搜尋。";
+            + " 部另有已查核的多語別名"
+            + (tmdbTitledCount == 0 ? "" : "、" + tmdbTitledCount + " 部有 TMDB 提供的譯名")
+            + "；尚未接上即時網頁搜尋。";
     }
     public SearchResponse search(String query, int limit, ResultCategory category) {
         if (!fresh()) return new SearchResponse(query, "CATALOG_EXPIRED",
