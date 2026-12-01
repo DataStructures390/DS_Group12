@@ -134,6 +134,55 @@ public class HttpTmdbClient implements TmdbClient, TmdbCatalogSource {
         return Optional.of(new Basic(series.get(), name, language, date));
     }
 
+    /** One request; no language parameter exists for this endpoint. Entries with an empty data.name are skipped. */
+    @Override public java.util.List<TmdbTranslation> tvTranslations(long tvId) {
+        if (tvId <= 0) throw new IllegalArgumentException("A positive TMDB TV ID is required");
+        JsonNode json = get("tv/" + tvId + "/translations");
+        if (!json.path("id").isIntegralNumber() || json.path("id").asLong(-1) != tvId
+                || !json.path("translations").isArray())
+            throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+        var translations = new java.util.ArrayList<TmdbTranslation>();
+        for (JsonNode row : json.path("translations")) {
+            if (!row.isObject()) throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+            String language = textOrEmpty(row, "iso_639_1");
+            String region = textOrEmpty(row, "iso_3166_1");
+            String title = textOrEmpty(row.path("data"), "name").strip();
+            if (title.isEmpty() || language.isEmpty()) continue;
+            if (!language.matches("[a-z]{2,3}") || !(region.isEmpty() || region.matches("[A-Z]{2}")))
+                throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+            translations.add(new TmdbTranslation(language, region, title));
+        }
+        return java.util.List.copyOf(translations);
+    }
+
+    /** One request. Entries with an empty title are skipped; the free-text type is kept as given. */
+    @Override public java.util.List<TmdbAlternativeTitle> tvAlternativeTitles(long tvId) {
+        if (tvId <= 0) throw new IllegalArgumentException("A positive TMDB TV ID is required");
+        JsonNode json = get("tv/" + tvId + "/alternative_titles");
+        if (!json.path("id").isIntegralNumber() || json.path("id").asLong(-1) != tvId
+                || !json.path("results").isArray())
+            throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+        var titles = new java.util.ArrayList<TmdbAlternativeTitle>();
+        for (JsonNode row : json.path("results")) {
+            if (!row.isObject()) throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+            String region = textOrEmpty(row, "iso_3166_1");
+            String title = textOrEmpty(row, "title").strip();
+            if (title.isEmpty()) continue;
+            if (!(region.isEmpty() || region.matches("[A-Z]{2}")))
+                throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+            titles.add(new TmdbAlternativeTitle(region, title, textOrEmpty(row, "type").strip()));
+        }
+        return java.util.List.copyOf(titles);
+    }
+
+    /** Missing or null is empty; any other non-text value is a malformed response. */
+    private static String textOrEmpty(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        if (value.isMissingNode() || value.isNull()) return "";
+        if (!value.isTextual()) throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+        return value.asText();
+    }
+
     private Optional<Series> parseSeries(long id, JsonNode details) {
         if (!details.path("id").isIntegralNumber() || !details.path("id").canConvertToLong()
                 || details.path("id").asLong(-1) != id)

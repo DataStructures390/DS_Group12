@@ -39,3 +39,15 @@ Next: live smoke validation after authorization/configuration, verified alias pr
 ## 2026-11-05 credential compatibility
 
 TMDB_API_KEY is now supported alongside TMDB_READ_ACCESS_TOKEN, following the official application-authentication reference below. Transport tests cover two authenticated API-key requests, read-token precedence and credential-safe failure diagnostics. Full local suite passes 131 tests. Real credential acceptance still requires a successful TMDB response from the configured launching process.
+
+## 翻譯與其他名稱（2026-12-01，A/tmdb-translations）
+
+- `TmdbClient.tvTranslations(tvId)`：`GET /tv/{id}/translations`，每筆為語言碼（`iso_639_1`）、地區碼（`iso_3166_1`）、劇名（`data.name`）；劇名空白的語言略過。`tag()` 回傳 `zh-TW` 這類標記。
+- `TmdbClient.tvAlternativeTitles(tvId)`：`GET /tv/{id}/alternative_titles`，每筆為地區碼、名稱、類型（TMDB 原樣字串，常為空白）；名稱空白略過。
+- 兩者預設回傳空清單；`HttpTmdbClient` 每次呼叫 1 個請求，沿用原本的金鑰、逾時與錯誤分類，不重試。官方速率限制約每秒 40 個請求，遇到 429 停止。
+- 假資料：`TmdbFixtureClient`（TV ID 900001–900003，全部標「[假資料]」）；900002 沒有 zh-TW，900002 與 900003 的 zh-CN 譯名相同。
+- 小實測（只在有金鑰的 PowerShell 視窗執行，只印劇名，不印金鑰）：
+
+```powershell
+java "-Dloader.main=com.group12.tvsearch.sources.TmdbTranslationsCommand" -cp target/tvseries-search-0.1.0-SNAPSHOT.jar org.springframework.boot.loader.launch.PropertiesLauncher 1396
+```
