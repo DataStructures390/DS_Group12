@@ -4,7 +4,7 @@ import java.io.PrintStream;
 
 /**
  * Explicit two-request live check: translations and alternative titles for one TV ID.
- * Reads credentials from the process environment, prints titles only, never persists responses.
+ * Reads credentials from the process environment; prints safe reasons and counts only.
  */
 public final class TmdbTranslationsCommand {
     private TmdbTranslationsCommand() {}
@@ -17,7 +17,7 @@ public final class TmdbTranslationsCommand {
             tvId = -1;
         }
         if (tvId <= 0) {
-            System.out.println("USAGE: TmdbTranslationsCommand <TMDB TV ID>");
+            System.out.println("原因=INVALID_TV_ID");
             System.exit(2);
         }
         try {
@@ -32,19 +32,21 @@ public final class TmdbTranslationsCommand {
 
     static int run(TmdbClient client, long tvId, PrintStream output) {
         try {
-            var translations = client.tvTranslations(tvId);
-            var alternatives = client.tvAlternativeTitles(tvId);
+            var translations = client instanceof HttpTmdbClient http ? http.translationRows(tvId)
+                : new HttpTmdbClient.RowResult<>(client.tvTranslations(tvId), 0);
+            var alternatives = client instanceof HttpTmdbClient http ? http.alternativeTitleRows(tvId)
+                : new HttpTmdbClient.RowResult<>(client.tvAlternativeTitles(tvId), 0);
             output.println("TMDB_TRANSLATIONS: SUCCESS");
             output.println("TV_ID: " + tvId);
-            output.println("TRANSLATIONS: " + translations.size());
-            for (var t : translations) output.println("  " + t.tag() + "\t" + t.title());
-            output.println("ALTERNATIVE_TITLES: " + alternatives.size());
-            for (var a : alternatives)
-                output.println("  " + (a.region().isEmpty() ? "--" : a.region()) + "\t" + a.title()
-                    + (a.type().isEmpty() ? "" : "\t(" + a.type() + ")"));
+            output.println("TRANSLATIONS: " + translations.rows().size());
+            output.println("TRANSLATIONS_SKIPPED: " + translations.skippedRows());
+            output.println("ALTERNATIVE_TITLES: " + alternatives.rows().size());
+            output.println("ALTERNATIVE_TITLES_SKIPPED: " + alternatives.skippedRows());
             return 0;
         } catch (TmdbAccessException exception) {
             output.println("TMDB_TRANSLATIONS: " + exception.reason().name());
+            output.println("TV_ID: " + tvId);
+            if (exception.responseSize() >= 0) output.println("RESPONSE_SIZE_CHARACTERS: " + exception.responseSize());
             return 1;
         }
     }
