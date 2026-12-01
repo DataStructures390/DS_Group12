@@ -1,17 +1,17 @@
 # 任務 B 進度
 
-更新：2026-12-01 14:35。任務內容見 `docs/tasks/B-aliases-query.md`。
+更新：2026-12-01 15:00。任務內容見 `docs/tasks/B-aliases-query.md`。
 
 ## 總覽
 
-第 1 階段進行中：別名搜尋的程式（#15、#17、#18）都已合併進 `main`；人工查核別名（#16）已同步 `main`，等待合併。別名改為從 TMDB 翻譯自動匯入熱門 500 部（2026-12-01 任務檔更新），人工資料不再擴充到 30 部。翻譯匯入與演員找影集都要等 A 的資料來源合併後才開始。
+第 1 階段進行中：別名搜尋的程式（#15、#17、#18）和人工查核別名（#16）都已合併進 `main`。別名改為從 TMDB 翻譯自動匯入熱門 500 部（2026-12-01 任務檔更新），人工資料不再擴充到 30 部。翻譯匯入與演員找影集都要等 A 的資料來源合併後才開始。
 
 | 項目 | 狀態 | 分支／PR |
 | --- | --- | --- |
 | 別名載入器與驗證 | 已合併（2026-12-01） | `B/alias-loader`，PR #15 |
 | popular 搜尋接上別名、列出同名影集 | 已合併（2026-12-01） | `B/alias-search`，PR #17 |
-| `KeywordExpander` | 已合併（2026-12-01）；尚未接進搜尋服務 | `B/keyword-expander`，PR #18 |
-| 人工查核別名（標準答案與補缺漏） | 22 部、87 筆，維持現狀，待合併；之後依缺漏清單補台灣譯名 | `B/alias-data`，PR #16 |
+| `KeywordExpander` | 已合併（2026-12-01）；尚未接進搜尋服務，等 A 處理 Issue #26（編號由 B 提供） | `B/keyword-expander`，PR #18 |
+| 人工查核別名（標準答案與補缺漏） | 22 部、87 筆，已合併（2026-12-01）；之後依缺漏清單補台灣譯名 | `B/alias-data`，PR #16 |
 | TMDB 翻譯自動匯入 | 未開始，等 A 的 `A/tmdb-translations` | 預計 `B/tmdb-translations-import` |
 | 涵蓋率與準確度檢查 | 未開始，等翻譯匯入 | 預計 `B/alias-coverage` |
 | 演員找影集 | 未開始，等 A 的 `PersonCreditsSource` | 預計 `B/actor-search` |
@@ -24,9 +24,9 @@
 | #15（已合併） | `main` | 通過 | 260 個測試通過（合併後的 `main` 也是 260 個） |
 | #17（已合併） | `main` | 通過 | 268 個測試通過 |
 | #18（已合併） | `main` | 通過 | 278 個測試通過 |
-| #16（open） | `main` | 通過（`97c5349`） | 278 個測試通過（同步 `main` 後，在暫存副本執行） |
+| #16（已合併） | `main` | 通過 | 278 個測試通過 |
 
-- #16 的 base 已是 `main`，同步到 `8683437` 後沒有衝突，維持現狀合併，不用補到 30 部。
+- B 目前沒有待合併的程式或資料 PR。合併後的 `main`（`bd656a8`）CI 通過；匯出到暫存資料夾執行 `clean verify`，278 個測試通過。
 
 ## 別名資料
 
@@ -60,14 +60,14 @@ JSON 共 22 部、87 筆，當作檢查 TMDB 翻譯的標準答案。其中主�
 2. B 的本機清單中，以台灣為第一製作國家的只有 Pili（布偶戲），台灣作品要不要另外加？
 3. 搜「The Office」「Lupin」時，清單外的同名影集會被濾掉，popular 模式只列出清單內那一部，是否接受？（由程式碼推論，尚未實測）
 4. `A/tmdb-translations` 與 `PersonCreditsSource` 何時可用？
+5. `KeywordExpander` 接進網頁搜尋（Issue #26）：每次搜尋多查的劇名數先設 1 可以嗎？同一網址重複時可以保留 K／M 較高的那筆嗎？Bean 由 B 在 `alias/` 提供，還是 A 建立？
 
 ## 下一步
 
-1. 請 A 審查並合併 #16。
-2. 用真實熱門資料庫實測「絕命毒師」並截圖，補到 #17 的留言（#17 已合併，實測尚未做）。
-3. `A/tmdb-translations` 合併後，開始 `B/tmdb-translations-import`。
-4. 翻譯匯入與 #16 合併後，開始 `B/alias-coverage`；B 在本機用自己的 TMDB 金鑰匯入，再把涵蓋率報告摘要給 A。
-5. 依缺漏清單補台灣譯名。
-6. 開 `shared-change` Issue，請 A 把 `KeywordExpander` 接進 `DefaultSearchService`。
-7. `PersonCreditsSource` 合併後，開始 `B/actor-search`。
-8. 和 D 建立 5 筆演員題與 15 筆跨語言題。
+1. 用真實熱門資料庫實測「絕命毒師」並截圖，補到 #17 的留言（#17 已合併，實測尚未做）。
+2. `A/tmdb-translations` 合併後，開始 `B/tmdb-translations-import`。
+3. 翻譯匯入合併後，開始 `B/alias-coverage`；B 在本機用自己的 TMDB 金鑰匯入，再把涵蓋率報告摘要給 A。
+4. 依缺漏清單補台灣譯名。
+5. 等 A 處理 Issue #26：把 `KeywordExpander` 接進 `DefaultSearchService`。
+6. `PersonCreditsSource` 合併後，開始 `B/actor-search`。
+7. 和 D 建立 5 筆演員題與 15 筆跨語言題。
