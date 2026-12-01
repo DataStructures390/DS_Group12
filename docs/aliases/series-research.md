@@ -282,6 +282,15 @@ TMDB ID 與 Wikidata Q7193986 的 P4983 相符。霹靂布袋戲是布偶戲，�
 | 4616 | Xena: Warrior Princess | 美國／紐西蘭 | 西娜公主 | <https://zh.wikipedia.org/zh-tw/齊娜武士公主>、<https://www.wikidata.org/wiki/Q38497> | 2026-12-01 | 條目另列 zh-hant 齊娜武士公主，地區不明，沒有寫入 JSON。同名風險：Wikidata 上未查到 |
 | 2560 | UFO | 英國 | 星際戰爭 | <https://zh.wikipedia.org/zh-tw/不明飞行物_(电视剧)>、<https://www.wikidata.org/wiki/Q940655> | 2026-12-01 | 香港譯名天外來客，沒有寫入 JSON；Wikidata 上 The Man Who Fell to Earth（TMDB 118663）的中文名也是天外來客。星際戰爭的同名影集，Wikidata 上未查到 |
 
+補充來源（2026-12-02 由 AI 工具以網頁搜尋找到，內容取自搜尋摘要，待 B 點開核對）：
+
+| 台灣譯名 | 來源 | 說明 |
+| --- | --- | --- |
+| 星際戰爭 | <https://zh.wikipedia.org/zh-hant/不明飞行物_(电视剧)> | 標示台灣首播譯名；台視 1972-06-24 至 1972-12-15 播映 |
+| 飛越比佛利 | <https://www.mirrormedia.mg/story/20240714ent005>、<https://blog.udn.com/dicksu0532/2190543> | 台灣媒體使用此譯名；部落格提到華視播出（個人回憶）。TMDB 的 zh-TW 沒有名稱，同一名稱出現在 zh-HK |
+| 急診室的春天 | <https://today.line.me/tw/v3/article/5y79xP7> | 台灣報導介紹這部影集，譯名待核對 |
+| 西娜公主 | 沒有找到維基與 Wikidata 以外的來源 | JustWatch 台灣寫「战士公主西娜」（<https://www.justwatch.com/tw/節目/xena-warrior-princess>）；證據較弱 |
+
 以下 16 部待確認，沒有寫入 JSON：
 
 - 有中文名，但沒有台灣用字的證據（可能是直譯或自動轉換）：Holby City（1028）、Gute Zeiten, schlechte Zeiten（13945）、Sturm der Liebe（45789）、Plus belle la vie（8590）、Family Affairs（3091）、El cor de la ciutat（14743）、Young Hearts（14424）。
