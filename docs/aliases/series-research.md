@@ -270,3 +270,20 @@ TMDB ID 與 Wikidata Q7193986 的 P4983 相符。霹靂布袋戲是布偶戲，�
 | 256480 | 澳洲版，2024 | en | The Office | <https://www.wikidata.org/wiki/Q130441989> | 2026-12-01 |
 | 90762 | 印度版 | en | The Office | <https://www.wikidata.org/wiki/Q65043588> | 2026-12-01 |
 | 224763 | 菲律賓，2007 | en | Lupin | <https://www.wikidata.org/wiki/Q6704723> | 2026-12-01 |
+
+## 補台灣譯名（第一批，2026-12-01）
+
+從涵蓋率檢查取本機熱門清單中缺 zh-TW 的前 20 部（不含譯名匯入未完成的），A 同意把這 20 部的劇名與 TMDB ID 給 AI 工具查來源。由 AI 工具（Claude Code）用 Wikidata P4983 對應影集，再查中文維基的台灣用字標題，B 核對。只收明確標示台灣用字（zh-tw）的名稱；這批只補繁中，其他語言不補。
+
+| TMDB ID | 影集 | 國家 | 台灣譯名 | 來源 | 查核日期 | 備註 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2025 | Beverly Hills, 90210 | 美國 | 飛越比佛利 | <https://zh.wikipedia.org/zh-tw/飛越比佛利>、<https://www.wikidata.org/wiki/Q117590> | 2026-12-01 | 香港譯名高校貴族（Wikidata zh-hk），沒有寫入 JSON。同名風險：Wikidata 上 2008 年的 90210（TMDB 5917）叫新飛越比佛利、2019 年的 BH90210（TMDB 89235）叫飛越比佛利2019，名稱不同。中文條目標示缺少來源 |
+| 4588 | ER | 美國 | 急診室的春天 | <https://zh.wikipedia.org/zh-tw/仁心仁術>、<https://www.wikidata.org/wiki/Q207375> | 2026-12-01 | 香港譯名仁心仁術，沒有寫入 JSON。同名風險：中文條目註明韓劇綜合醫院2也譯為急診室的春天，Wikidata 查不到它的 TMDB ID，待確認 |
+| 4616 | Xena: Warrior Princess | 美國／紐西蘭 | 西娜公主 | <https://zh.wikipedia.org/zh-tw/齊娜武士公主>、<https://www.wikidata.org/wiki/Q38497> | 2026-12-01 | 條目另列 zh-hant 齊娜武士公主，地區不明，沒有寫入 JSON。同名風險：Wikidata 上未查到 |
+| 2560 | UFO | 英國 | 星際戰爭 | <https://zh.wikipedia.org/zh-tw/不明飞行物_(电视剧)>、<https://www.wikidata.org/wiki/Q940655> | 2026-12-01 | 香港譯名天外來客，沒有寫入 JSON；Wikidata 上 The Man Who Fell to Earth（TMDB 118663）的中文名也是天外來客。星際戰爭的同名影集，Wikidata 上未查到 |
+
+以下 16 部待確認，沒有寫入 JSON：
+
+- 有中文名，但沒有台灣用字的證據（可能是直譯或自動轉換）：Holby City（1028）、Gute Zeiten, schlechte Zeiten（13945）、Sturm der Liebe（45789）、Plus belle la vie（8590）、Family Affairs（3091）、El cor de la ciutat（14743）、Young Hearts（14424）。
+- Wikidata 的中文標籤疑似錯誤（是人名）：Dark Shadows（2883）。
+- Wikidata 沒有中文名：The Queen of Flow（80240）、Goede Tijden, Slechte Tijden（11890）、Binnelanders（206559）、C.I.D.（15226）、Boundless Love（231100）、Chronicles of the Sun（81329）、7de Laan（17887）、Sítio do Picapau Amarelo（42680）。

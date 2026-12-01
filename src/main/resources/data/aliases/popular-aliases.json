@@ -85,5 +85,9 @@
   {"tmdbTvId": 19530, "language": "en", "alias": "Pili", "source": "https://en.wikipedia.org/wiki/Pili_(TV_series)", "checkedAt": "2026-12-01", "status": "VERIFIED"},
   {"tmdbTvId": 19530, "language": "zh-Hant", "alias": "霹靂布袋戲", "source": "https://zh.wikipedia.org/zh-tw/霹靂布袋戲", "checkedAt": "2026-12-01", "status": "VERIFIED"},
   {"tmdbTvId": 19530, "language": "zh-Hans", "alias": "霹雳布袋戏", "source": "https://zh.wikipedia.org/zh-cn/霹靂布袋戲", "checkedAt": "2026-12-01", "status": "VERIFIED"},
-  {"tmdbTvId": 19530, "language": "ja", "alias": "霹靂布袋戯", "source": "https://ja.wikipedia.org/wiki/霹靂布袋戯", "checkedAt": "2026-12-01", "status": "VERIFIED"}
+  {"tmdbTvId": 19530, "language": "ja", "alias": "霹靂布袋戯", "source": "https://ja.wikipedia.org/wiki/霹靂布袋戯", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 2025, "language": "zh-Hant", "alias": "飛越比佛利", "source": "https://zh.wikipedia.org/zh-tw/飛越比佛利", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 4588, "language": "zh-Hant", "alias": "急診室的春天", "source": "https://zh.wikipedia.org/zh-tw/仁心仁術", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 4616, "language": "zh-Hant", "alias": "西娜公主", "source": "https://zh.wikipedia.org/zh-tw/齊娜武士公主", "checkedAt": "2026-12-01", "status": "VERIFIED"},
+  {"tmdbTvId": 2560, "language": "zh-Hant", "alias": "星際戰爭", "source": "https://zh.wikipedia.org/zh-tw/不明飞行物_(电视剧)", "checkedAt": "2026-12-01", "status": "VERIFIED"}
 ]
