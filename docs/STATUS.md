@@ -1,14 +1,15 @@
 # 目前進度總覽
 
-更新：2026-11-30。依 GitHub 上所有分支、PR 與 CI 紀錄整理。整合 PR 合併進 `main` 後，由 A 維護這份文件。
+更新：2026-12-01。依 `main` 的合併紀錄（`97aac6a`）與 B 的進度紀錄 `docs/aliases/PROGRESS-B.md` 整理。整合 PR 合併進 `main` 後，由 A 維護這份文件。
 
 ## 版本狀態
 
-- `main` 停在 2026-11-03 的 Stage 0（`2b98cec`）。
-- 最新程式在分支 `nightly/2026-11-29-url-canonical-tests`（`5781836`），比 `main` 多 28 個 commit，可以直接快轉合併，沒有衝突。
-- 分支鏈：`main` → PR #1 … #11（11/3–11/7）→ `fix/scheme-relative-result-urls`（11/10）→ `chore/rename-dramaradar`（11/16）→ `feat/brave-search-fixture`（11/16）→ `docs/progress-board-2026-11-17`（11/17）→ 11 個 `nightly/2026-11-19` … `2026-11-29` 分支（一個接一個）。
-- PR #1–#11 仍為 open；11/10 之後的分支都沒有開 PR，所以 GitHub CI 最後一次執行是 11/7（PR #11，成功）。
-- 最後一次本機測試紀錄：2026-11-29，`clean verify` 224 個測試通過（README 進度看板記載）。
+- 第 0 階段整合已完成：11/3–11/29 的分支鏈與團隊規則在 2026-11-30 以 PR #12 合併進 `main`，之後的工作都從 `main` 開分支。
+- 已合併進 `main` 的 PR：
+  - 2026-11-30：#12（整合與團隊規則）、#14（規則加入 Tavily 與演員找影集）
+  - 2026-12-01：#25（別名改為從 TMDB 翻譯匯入）、#15（別名載入器）、#17（popular 模式接上別名）、#18（`KeywordExpander`）、#16（人工查核別名）、#13（Brave 與 Gemini 連線及最小 AI 補救流程）、#27、#33（B 進度紀錄）、#28（TMDB 翻譯資料來源）、#29（TMDB 演員作品資料來源）、#31（`KeywordExpander` 的 Spring Bean）、#32（演員辨識與參演影集清單）
+- 仍為 open（依 `PROGRESS-B.md`）：#30 `B/tmdb-translations-import`（譯名匯入，等真實匯入實測）。C 的 `C/scope-filter`、`C/fallback-state-machine`、`C/ai-suggestions` 分支已推上 GitHub，尚未合併。
+- 最後一次本機測試紀錄：2026-12-01，`main`（`97aac6a`）`clean verify` 347 個測試全部通過。
 
 ## 已完成
 
@@ -19,25 +20,24 @@
 | SQLite | 影集、別名、證據、文件；交易、遷移、持久化索引 |
 | 三部人工核對影集 | Breaking Bad、Stranger Things、Dark，15 個語言／字體版本（12 篇文章） |
 | TMDB | 影集資訊區（Breaking Bad 已即時驗證）；熱門 500 部 2026-11-16 實際匯入（英文與原文名稱可搜尋，期限 2027-05-16） |
-| 網頁搜尋（Brave） | 只有假資料版：回應轉換、網域分類、S／F 計分、先篩選再取 Top-K；沒有真實連線 |
+| 網頁搜尋（Brave） | 回應轉換、網域分類、S／F 計分、先篩選再取 Top-K；真實連線程式已合併（PR #13，金鑰只在 A 的電腦），測試仍用假資料 |
 | 介面 | 追劇雷達 DramaRadar：分類頁籤、分數說明、手機窄版、空白查詢重設、只在真的沒結果時顯示提示 |
+| 最小 AI 補救（Gemini） | 辨識不到影集時呼叫 AI 1 次，候選以 Brave 重新搜尋確認後才以「可能是」顯示；每次啟動有次數上限（PR #13，見 `docs/LIVE_FOUNDATION.md`） |
+| TMDB 翻譯與演員作品資料來源 | 翻譯、其他名稱、演員作品含演出集數（PR #28、#29，給 B 使用） |
+| 別名與演員辨識（B） | 別名載入與驗證、popular 模式接上別名並列出同名影集、`KeywordExpander`、人工查核 22 部 87 筆、演員辨識（PR #15–#18、#31、#32） |
 | 11/19–11/29 修正 | 查詢長度上限（QUERY_TOO_LONG）、同名影集說明、TMDB 國家順序比對、快取到期測試、API 參數測試、URL 去重規則測試、不再顯示固定來源文字 |
 
 ## 還沒完成（已分給四人，見 `docs/tasks/`）
 
 | 項目 | 負責 | Backlog |
 | --- | --- | --- |
-| 把分支鏈合併進 `main` | A | — |
 | 確認老師評分規準、demo 與報告日期 | A | P0-03 |
-| Brave 與 AI 開通、最小補救流程（PR #13，A 本機實測完成，待合併） | A | P2-04、P3-02 |
 | 加入 Tavily 作為主要網頁搜尋（老師要求） | A | 新增 |
-| 演員作品資料來源（TMDB person，給 B） | A | 新增 |
 | 網頁結果混入 curated／popular 模式 | A | P2-05 |
 | PTT／Dcard 20 筆覆蓋實測 | A | SOURCE_POLICY |
-| TMDB 翻譯資料來源（translations、alternative titles） | A | P2-03 |
-| 熱門 500 部各語言劇名自動匯入、涵蓋率與準確度檢查、人工補缺漏 | B | P2-03 |
-| 搜尋演員名字列出參演影集 | B | 新增 |
-| 別名匯入與跨語言辨識（「絕命毒師」找到 Breaking Bad） | B | P2-03、P3-03 |
+| 熱門 500 部各語言劇名自動匯入（PR #30 open）、涵蓋率與準確度檢查、人工補缺漏 | B | P2-03 |
+| 搜尋演員名字列出參演影集：辨識邏輯已合併（#32），尚未接進搜尋服務 | B（接上由 A） | 新增 |
+| 跨語言辨識接進搜尋服務：`KeywordExpander` 已合併（#18、#31），等 A 在 P2-05 接上（Issue #26） | A、B | P2-03、P3-03 |
 | 範圍過濾（排除電影、動畫、無關網頁） | C | P2-06 |
 | 完整多階段補救、AI 建議品質與「可能是」候選 | C | P3-01、P3-02 |
 | 網站樹與 BFS（只在老師要求時） | C | P2-07 |
