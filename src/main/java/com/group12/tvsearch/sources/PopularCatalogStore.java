@@ -147,6 +147,20 @@ public final class PopularCatalogStore {
         }
     }
 
+    public record Entry(long id, String displayTitle, String originalLanguage) {}
+
+    /** Imported series, most popular first. */
+    public List<Entry> entries() throws SQLException {
+        requireFresh();
+        try (var c = repository.open(); var s = c.prepareStatement("""
+                SELECT b.series_id, b.display_title, b.original_language FROM tmdb_basic b
+                JOIN tmdb_candidate k ON k.id=b.series_id ORDER BY k.ordinal"""); var rs = s.executeQuery()) {
+            List<Entry> entries = new ArrayList<>();
+            while (rs.next()) entries.add(new Entry(rs.getLong(1), rs.getString(2), rs.getString(3)));
+            return List.copyOf(entries);
+        }
+    }
+
     public SqliteMetadataRepository.IndexSnapshot snapshot() throws SQLException {
         requireFresh();
         var snapshot = repository.loadIndexSnapshot();

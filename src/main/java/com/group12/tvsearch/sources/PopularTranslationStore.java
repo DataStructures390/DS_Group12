@@ -137,14 +137,32 @@ public final class PopularTranslationStore {
         }
     }
 
+    private static boolean imported(Connection c) throws SQLException {
+        try (var s = c.prepareStatement("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tmdb_title'");
+             var rs = s.executeQuery()) {
+            return rs.next();
+        }
+    }
+
+    /** Read-only: series whose titles were fetched, even if TMDB had none for them. */
+    public static Set<Long> importedIds(PopularCatalogStore catalog) throws SQLException {
+        catalog.requireFresh();
+        Set<Long> ids = new HashSet<>();
+        try (var c = catalog.repository.open()) {
+            if (!imported(c)) return Set.of();
+            try (var s = c.prepareStatement("SELECT series_id FROM tmdb_title_progress WHERE status='DONE'");
+                 var rs = s.executeQuery()) {
+                while (rs.next()) ids.add(rs.getLong(1));
+            }
+        }
+        return Set.copyOf(ids);
+    }
+
     /** Read-only: a catalog whose titles were never imported simply has none. */
     public static List<Title> load(PopularCatalogStore catalog) throws SQLException {
         catalog.requireFresh();
         try (var c = catalog.repository.open()) {
-            try (var s = c.prepareStatement("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tmdb_title'");
-                 var rs = s.executeQuery()) {
-                if (!rs.next()) return List.of();
-            }
+            if (!imported(c)) return List.of();
             try (var s = c.prepareStatement("SELECT * FROM tmdb_title ORDER BY series_id,source,language,region,title");
                  var rs = s.executeQuery()) {
                 List<Title> titles = new ArrayList<>();
