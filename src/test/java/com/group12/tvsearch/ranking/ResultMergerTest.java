@@ -11,6 +11,13 @@ import org.junit.jupiter.api.Test;
  * All URLs are synthetic (.example / example.org); no network access.
  */
 class ResultMergerTest {
+    @Test void keepsHigherWeightedTotalInsteadOfFirstOrHigherKeywordScore() {
+        var first = new SearchResult("https://show.example/a", "[假資料] first", "", "BRAVE",
+            ResultCategory.SERIES_INFORMATION, 100, 0, 0, 0);
+        var better = new SearchResult("https://SHOW.example:443/a#later", "[假資料] better", "", "BRAVE",
+            ResultCategory.SERIES_INFORMATION, 80, 100, 100, 100);
+        assertEquals(List.of(better), new ResultMerger().deduplicate(List.of(first, better)));
+    }
     private static String canon(String url) { return ResultMerger.canonicalUrl(url); }
 
     private static void same(String a, String b) {

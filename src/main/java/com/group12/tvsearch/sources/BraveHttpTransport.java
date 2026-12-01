@@ -60,7 +60,7 @@ public final class BraveHttpTransport implements BraveTransport {
             throw new BraveSearchException("查詢超過 Brave 的 600 字上限，沒有送出網頁搜尋。");
         }
         if (!budget.tryAcquire()) {
-            throw new BraveSearchException("本次啟動的 Brave 查詢次數已達上限（" + budget.limit()
+            throw new BraveSearchException("網頁搜尋額度已用完；本次啟動的 Brave 查詢次數已達上限（" + budget.limit()
                 + " 次），網頁搜尋已停用；重新啟動程式後重置。");
         }
         int bounded = Math.max(1, Math.min(BraveWebSearchClient.MAX_COUNT, count));

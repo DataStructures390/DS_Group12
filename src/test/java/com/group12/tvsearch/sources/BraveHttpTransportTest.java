@@ -75,6 +75,7 @@ class BraveHttpTransportTest {
         t.fetch("a", 5);
         t.fetch("b", 5);
         var e = assertThrows(BraveSearchException.class, () -> t.fetch("c", 5));
+        assertTrue(e.getMessage().contains("網頁搜尋額度已用完"));
         assertTrue(e.getMessage().contains("上限（2 次）"));
         assertEquals(2, requests.get());
     }

@@ -22,6 +22,25 @@ import org.junit.jupiter.api.Test;
 
 /** Minimal AI fallback with fake web search and fake AI; no network. */
 class AiFallbackFlowTest {
+    @Test void defaultExpansionPlusAiUsesAtMostFiveWebCalls() {
+        var web = new FakeWeb(Map.of());
+        var fakeAi = ai("A", "B", "C", "D");
+        var service = new DefaultSearchService(web, new QueryProcessor(), new ResultMerger(), new RankingAlgorithm(),
+            null, Optional.empty(), Optional.empty(), fakeAi, q -> Recognition.UNRECOGNIZED,
+            q -> List.of("alias", "another alias"), 1);
+        service.search("q", 10);
+        assertEquals(List.of("q", "alias", "a", "b", "c"), web.calls);
+        assertEquals(1, fakeAi.calls.get());
+    }
+    @Test void ambiguousSeriesDoesNotCallAi() {
+        var web = new FakeWeb(Map.of());
+        var ai = ai("Should Not Appear");
+        var response = service(web, ai, Recognition.AMBIGUOUS).search("[假資料] 同名劇", 10);
+        assertEquals(0, ai.calls.get());
+        assertTrue(response.aiCandidates().isEmpty());
+        assertTrue(response.aiNotice().contains("多個影集"));
+        assertEquals(List.of("[假資料] 同名劇"), web.calls);
+    }
     private static SearchResult page(String host, String title) {
         return new SearchResult("https://" + host + "/" + title.hashCode(), "[假資料] " + title, "", "BRAVE",
             ResultCategory.COMMUNITY_DISCUSSION, 100, 100, 70, 0);
