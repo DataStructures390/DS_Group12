@@ -21,6 +21,16 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class HttpTmdbClientTest {
+    @Test void oversizedResponseReportsSizeWithoutPayloadAndKeepsExistingLimit() {
+        searchBody = "x".repeat(1_000_001);
+        var error = assertThrows(TmdbAccessException.class, () -> client().resolveSeries("Harbor"));
+        assertEquals(TmdbAccessException.Reason.MALFORMED_RESPONSE, error.reason());
+        assertEquals(1_000_001, error.responseSize());
+        assertTrue(error.getMessage().contains("1000001"));
+        assertFalse(error.getMessage().contains("xxx"));
+        assertNull(error.getCause());
+        assertEquals(1, requests.get());
+    }
     private HttpServer server;
     private URI base;
     private int status = 200;

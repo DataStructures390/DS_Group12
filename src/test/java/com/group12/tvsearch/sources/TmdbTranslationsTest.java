@@ -23,6 +23,60 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /** Loopback-only fake TMDB; no external network. Responses are synthetic, in TMDB's documented shape. */
 class TmdbTranslationsTest {
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "5", "{\"iso_639_1\":7,\"data\":{\"name\":\"[假資料] title\"}}",
+        "{\"iso_639_1\":\"zh\",\"iso_3166_1\":\"tw\",\"data\":{\"name\":\"[假資料] title\"}}"})
+    void malformedRowsAreCountedWithoutFailingWholeResponse(String row) {
+        bodies.put("/3/tv/1396/translations", "{\"id\":1396,\"translations\":[" + row + "]}");
+        var result = client().translationRows(1396);
+        assertTrue(result.rows().isEmpty());
+        assertEquals(1, result.skippedRows());
+    }
+    @Test void wrongIdsAreDistinctFromMalformedResponses() {
+        bodies.put("/3/tv/1396/translations", "{\"id\":999,\"translations\":[]}");
+        bodies.put("/3/tv/1396/alternative_titles", "{\"id\":999,\"results\":[]}");
+        assertEquals(TmdbAccessException.Reason.ID_MISMATCH,
+            assertThrows(TmdbAccessException.class, () -> client().tvTranslations(1396)).reason());
+        assertEquals(TmdbAccessException.Reason.ID_MISMATCH,
+            assertThrows(TmdbAccessException.class, () -> client().tvAlternativeTitles(1396)).reason());
+        assertEquals(2, requests.get());
+    }
+
+    @Test void countsSkippedRowsAndCommandDoesNotPrintPayload() {
+        bodies.put("/3/tv/1396/translations", """
+            {"id":1396,"translations":[null,5,
+            {"iso_639_1":7,"data":{"name":"sensitive-response-text"}},
+            {"iso_639_1":"en","data":{"name":"[假資料] retained"}},
+            {"iso_639_1":"zh","data":{"name":""}}]}
+            """);
+        bodies.put("/3/tv/1396/alternative_titles", "{\"id\":1396,\"results\":[]}");
+        var rows = client().translationRows(1396);
+        assertEquals(1, rows.rows().size());
+        assertEquals(4, rows.skippedRows());
+        var out = new ByteArrayOutputStream();
+        assertEquals(0, TmdbTranslationsCommand.run(client(), 1396, new PrintStream(out)));
+        String text = out.toString(StandardCharsets.UTF_8);
+        assertTrue(text.contains("TRANSLATIONS: 1"));
+        assertTrue(text.contains("TRANSLATIONS_SKIPPED: 4"));
+        assertFalse(text.contains("sensitive-response-text"));
+        assertFalse(text.contains("retained"));
+        assertFalse(text.contains(TOKEN));
+    }
+    @Test void invalidCodesDoNotDiscardValidRows() {
+        bodies.put("/3/tv/1396/translations", """
+            {"id":1396,"translations":[
+              {"iso_639_1":"zh","iso_3166_1":123,"data":{"name":"[假資料] bad region"}},
+              {"iso_639_1":"broken-code","data":{"name":"[假資料] bad language"}},
+              {"iso_639_1":"zh","iso_3166_1":"TW","data":{"name":"[假資料] retained"}}]}
+            """);
+        assertEquals(List.of(new TmdbTranslation("zh", "TW", "[假資料] retained")), client().tvTranslations(1396));
+        bodies.put("/3/tv/1396/alternative_titles", """
+            {"id":1396,"results":[
+              {"iso_3166_1":123,"title":"[假資料] bad region"},
+              {"iso_3166_1":"TW","title":"[假資料] retained"}]}
+            """);
+        assertEquals(List.of(new TmdbAlternativeTitle("TW", "[假資料] retained", "")), client().tvAlternativeTitles(1396));
+    }
     private static final String TOKEN = "synthetic-test-token-not-a-real-key";
     private HttpServer server;
     private URI base;
@@ -89,12 +143,8 @@ class TmdbTranslationsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "{\"id\":999,\"translations\":[]}",
         "{\"id\":1396}",
         "{\"id\":1396,\"translations\":{}}",
-        "{\"id\":1396,\"translations\":[5]}",
-        "{\"id\":1396,\"translations\":[{\"iso_639_1\":7,\"data\":{\"name\":\"x\"}}]}",
-        "{\"id\":1396,\"translations\":[{\"iso_639_1\":\"zh\",\"iso_3166_1\":\"tw\",\"data\":{\"name\":\"x\"}}]}",
         "[]"})
     void malformedTranslationsAreRejected(String body) {
         bodies.put("/3/tv/1396/translations", body);
@@ -102,10 +152,11 @@ class TmdbTranslationsTest {
         assertEquals(TmdbAccessException.Reason.MALFORMED_RESPONSE, e.reason());
     }
 
-    @Test void malformedAlternativeTitlesAreRejected() {
+    @Test void malformedAlternativeTitleRowIsSkippedAndCounted() {
         bodies.put("/3/tv/1396/alternative_titles", "{\"id\":1396,\"results\":[{\"iso_3166_1\":\"US\",\"title\":5}]}");
-        assertEquals(TmdbAccessException.Reason.MALFORMED_RESPONSE,
-            assertThrows(TmdbAccessException.class, () -> client().tvAlternativeTitles(1396)).reason());
+        var result = client().alternativeTitleRows(1396);
+        assertTrue(result.rows().isEmpty());
+        assertEquals(1, result.skippedRows());
     }
 
     @Test void errorsAreTypedAndNotRetried() {
@@ -152,8 +203,9 @@ class TmdbTranslationsTest {
             new PrintStream(out, true, StandardCharsets.UTF_8)));
         String text = out.toString(StandardCharsets.UTF_8);
         assertTrue(text.contains("TRANSLATIONS: 6"));
-        assertTrue(text.contains("zh-TW\t[假資料] 化學老師"));
-        assertTrue(text.contains("(common abbreviation)"));
+        assertTrue(text.contains("TRANSLATIONS_SKIPPED: 0"));
+        assertFalse(text.contains("[假資料]"));
+        assertFalse(text.contains("common abbreviation"));
 
         status = 429;
         var failed = new ByteArrayOutputStream();
