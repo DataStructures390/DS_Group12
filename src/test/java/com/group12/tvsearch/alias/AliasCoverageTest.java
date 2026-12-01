@@ -58,7 +58,8 @@ class AliasCoverageTest {
             String[] r = rows[i].split("\\|");
             json.append(i == 0 ? "" : ",").append("""
                 {"tmdbTvId":%s,"language":"%s","alias":"%s","source":"https://alias.example/1",
-                 "checkedAt":"2026-12-01","status":"VERIFIED"}""".formatted(r[0], r[1], r[2]));
+                 "checkedAt":"2026-12-01","status":"VERIFIED"%s}""".formatted(r[0], r[1], r[2],
+                r.length > 3 ? ",\"purpose\":\"" + r[3] + "\"" : ""));
         }
         return AliasCatalog.load(new ByteArrayInputStream(json.append("]").toString().getBytes(StandardCharsets.UTF_8)), NOW);
     }
@@ -75,7 +76,55 @@ class AliasCoverageTest {
         assertEquals(new Coverage(0, 2, 2), c.coverage("en")); // display titles are a fallback, not a translation
         assertEquals(2, c.titledCount());
         assertEquals(3, c.notImportedCount());
-        assertEquals(1, c.checkedSeriesCount());
+        assertEquals(1, c.benchmarkSeriesCount());
+        assertEquals(0, c.gapFillSeriesCount());
+    }
+
+    @Test void gapFillingNamesImproveCoverageButAreNotCompared() throws Exception {
+        titles.save(1, List.of(t("zh", "TW", "假一")), List.of());
+        titles.save(5, List.of(t("zh", "HK", "假五")), List.of());
+        var c = new AliasCoverage(catalog, aliases("1|zh-Hant|假一", "5|zh-Hant|假五|GAP_FILL",
+            "2|zh-Hant|假二|GAP_FILL", "99|zh-Hant|不在清單|GAP_FILL"));
+        assertEquals(new Agreement(1, 0, 0, 0), c.agreement("zh-Hant"));
+        assertEquals(new Coverage(1, 2, 4), c.coverage("zh-TW"));
+        assertEquals(1, c.benchmarkSeriesCount());
+        assertEquals(2, c.gapFillSeriesCount());
+        assertEquals(2, c.gapFilled("zh-TW"));
+        assertEquals(0, c.gapFilled("zh-CN"));
+        String summary = AliasCoverageCommand.summary(c);
+        assertTrue(summary.contains("本機清單內 2 部。因為補缺漏才有名稱的影集：zh-TW 2 部。"), summary);
+        assertTrue(summary.contains("標準答案的影集有 1 部在本機清單內"), summary);
+    }
+
+    @Test void gapFillingANameTmdbAlreadyHasIsNotAnImprovement() throws Exception {
+        titles.save(1, List.of(t("zh", "TW", "假一")), List.of());
+        var c = new AliasCoverage(catalog, aliases("1|zh-Hant|另名|GAP_FILL"));
+        assertEquals(0, c.gapFilled("zh-TW"));
+        assertEquals(1, c.gapFillSeriesCount());
+        assertTrue(AliasCoverageCommand.summary(c).contains("因為補缺漏才有名稱的影集：無。"));
+    }
+
+    /** A series may have both kinds: each alias is judged on its own. */
+    @Test void benchmarkNamesOfAGapFilledSeriesAreStillCompared() throws Exception {
+        titles.save(1, List.of(t("ja", "JP", "フェイク")), List.of());
+        var c = new AliasCoverage(catalog, aliases("1|ja|フェイク", "1|zh-Hant|假一|GAP_FILL"));
+        assertEquals(new Agreement(1, 0, 0, 0), c.agreement("ja"));
+        assertEquals(new Agreement(0, 0, 0, 0), c.agreement("zh-Hant"));
+        assertEquals(1, c.gapFilled("zh-TW"));
+    }
+
+    @Test void onlyTheGapFillPurposeIsAcceptedAndItStaysSearchable() throws Exception {
+        var catalog = aliases("1|zh-Hant|假一|GAP_FILL", "2|zh-Hant|假二|OTHER", "3|zh-Hant|假三");
+        assertEquals(List.of(2), catalog.rejected().stream().map(AliasCatalog.Rejection::position).toList());
+        assertEquals(Set.of(1L), catalog.find("假一"));
+        assertEquals(List.of(true, false), catalog.aliases().stream().map(VerifiedAlias::gapFill).toList());
+    }
+
+    @Test void bundledGapFillingAliasesAreMarked() throws Exception {
+        var marked = AliasCatalog.fromClasspath().aliases().stream()
+            .filter(VerifiedAlias::gapFill).map(VerifiedAlias::tmdbTvId).toList();
+        assertTrue(marked.containsAll(List.of(2025L, 4588L, 4616L, 2560L)));
+        assertFalse(marked.contains(1396L)); // Breaking Bad is part of the benchmark
     }
 
     @Test void alternativeTitlesAreNotTranslations() throws Exception {

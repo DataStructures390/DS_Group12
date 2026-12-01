@@ -30,6 +30,7 @@ public final class AliasCatalog {
     public static final Set<String> LANGUAGES = Set.of("zh-Hant", "zh-Hans", "en", "ja", "ko");
     static final int MAX_TITLE_LENGTH = 200;
     private static final String VERIFIED = "VERIFIED";
+    private static final String GAP_FILL = "GAP_FILL";
     private static final String UNCONFIRMED_PLACEHOLDER = "待確認";
     /** Contributors record Taiwan dates, so "not in the future" must not depend on the server zone. */
     private static final ZoneId CHECK_ZONE = ZoneId.of("Asia/Taipei");
@@ -120,7 +121,10 @@ public final class AliasCatalog {
             throw new IllegalArgumentException("checkedAt 必須是 YYYY-MM-DD 日期");
         }
         if (checkedAt.isAfter(today)) throw new IllegalArgumentException("checkedAt 不能是未來日期");
-        return new VerifiedAlias(id.longValue(), language, title, source, checkedAt);
+        boolean gapFill = node.has("purpose");
+        if (gapFill && !GAP_FILL.equals(text(node, "purpose")))
+            throw new IllegalArgumentException("purpose 只能是 GAP_FILL（補缺漏），標準答案不填");
+        return new VerifiedAlias(id.longValue(), language, title, source, checkedAt, gapFill);
     }
 
     private static String text(JsonNode node, String field) {

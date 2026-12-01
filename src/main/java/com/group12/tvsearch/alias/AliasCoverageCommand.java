@@ -60,10 +60,15 @@ public final class AliasCoverageCommand {
             text.append("| %s | %s | %s | %s | %d |%n".formatted(tag, share(n.translated(), total),
                 share(n.withOriginal(), total), share(n.withChecked(), total), total - n.withChecked()));
         }
-        text.append("\n中文原文劇名只算進製作國家／地區對應的語言。\n\n## 同名風險\n\n對到多部影集的名稱 ")
-            .append(c.sharedNames().size()).append(" 個。\n\n## TMDB 與人工查核的一致率\n\n人工查核的影集有 ")
-            .append(c.checkedSeriesCount()).append(" 部在本機清單內，只比對這些；一部影集的一個語言算一筆。\n\n")
-            .append("| 人工查核 | 對應 TMDB | 比對筆數 | 一致 | 只和 zh-HK 相同 | 不一致 | TMDB 沒有 | 一致率 |\n")
+        text.append("\n中文原文劇名只算進製作國家／地區對應的語言。\n\n## 補缺漏（算涵蓋率改善，不算一致率）\n\n本機清單內 ")
+            .append(c.gapFillSeriesCount()).append(" 部。因為補缺漏才有名稱的影集：");
+        text.append(String.join("、", AliasCoverage.TAGS.stream().filter(tag -> c.gapFilled(tag) > 0)
+            .map(tag -> tag + " " + c.gapFilled(tag) + " 部").toList()));
+        if (AliasCoverage.TAGS.stream().allMatch(tag -> c.gapFilled(tag) == 0)) text.append("無");
+        text.append("。\n\n## 同名風險\n\n對到多部影集的名稱 ")
+            .append(c.sharedNames().size()).append(" 個。\n\n## TMDB 與標準答案的一致率\n\n標準答案的影集有 ")
+            .append(c.benchmarkSeriesCount()).append(" 部在本機清單內，只比對這些；一部影集的一個語言算一筆。\n\n")
+            .append("| 標準答案 | 對應 TMDB | 比對筆數 | 一致 | 只和 zh-HK 相同 | 不一致 | TMDB 沒有 | 一致率 |\n")
             .append("| --- | --- | --- | --- | --- | --- | --- | --- |\n");
         for (String language : LANGUAGES) {
             var a = c.agreement(language);
@@ -90,7 +95,7 @@ public final class AliasCoverageCommand {
         text.append("\n[同一名稱對到多部影集]\n");
         new TreeMap<>(c.sharedNames()).forEach((name, ids) ->
             text.append("%s\t%s%n".formatted(name, ids.stream().sorted().toList())));
-        text.append("\n[和人工查核不一致]\n");
+        text.append("\n[和標準答案不一致]\n");
         for (var d : c.comparisons()) {
             if (d.verdict() == AliasCoverage.Verdict.MATCH) continue;
             String reason = switch (d.verdict()) {
