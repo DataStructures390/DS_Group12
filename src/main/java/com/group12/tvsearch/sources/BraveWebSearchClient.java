@@ -1,10 +1,12 @@
 package com.group12.tvsearch.sources;
 
 import com.group12.tvsearch.model.SearchResult;
+import com.group12.tvsearch.model.WebSearchOutcome;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
-/** Brave Web Search adapter. Brave allows at most 20 results per request. */
+/** Brave Web Search adapter. Brave allows at most 20 results per request; one request per search call. */
 public final class BraveWebSearchClient implements WebSearchClient {
     static final int MAX_COUNT = 20;
     private final BraveTransport transport;
@@ -12,27 +14,43 @@ public final class BraveWebSearchClient implements WebSearchClient {
     private final String sourceLabel;
     private final String notice;
     private final List<String> sampleQueries;
+    private final Supplier<String> connectionNotice;
 
     public BraveWebSearchClient(BraveTransport transport, BraveResultMapper mapper,
                                 String sourceLabel, String notice, List<String> sampleQueries) {
+        this(transport, mapper, sourceLabel, notice, sampleQueries, () -> "尚未接上即時網頁搜尋。");
+    }
+
+    public BraveWebSearchClient(BraveTransport transport, BraveResultMapper mapper,
+                                String sourceLabel, String notice, List<String> sampleQueries,
+                                Supplier<String> connectionNotice) {
         this.transport = transport;
         this.mapper = mapper;
         this.sourceLabel = sourceLabel;
         this.notice = notice;
         this.sampleQueries = List.copyOf(sampleQueries);
+        this.connectionNotice = connectionNotice;
     }
 
     @Override
     public List<SearchResult> search(String normalizedQuery, int limit) {
+        return searchOutcome(normalizedQuery, limit).results();
+    }
+
+    @Override
+    public WebSearchOutcome searchOutcome(String normalizedQuery, int limit) {
         int count = Math.max(1, Math.min(MAX_COUNT, limit));
         Optional<String> body;
         try {
             body = transport.fetch(normalizedQuery, count);
+        } catch (BraveSearchException e) {
+            return WebSearchOutcome.failed(e.getMessage());
         } catch (RuntimeException e) {
-            return List.of();
+            return WebSearchOutcome.failed("網頁搜尋暫時無法使用。");
         }
-        if (body.isEmpty()) return List.of();
-        return mapper.map(body.get(), normalizedQuery, sourceLabel).stream().limit(count).toList();
+        if (body.isEmpty()) return WebSearchOutcome.ok(List.of());
+        return WebSearchOutcome.ok(
+            mapper.map(body.get(), normalizedQuery, sourceLabel).stream().limit(count).toList());
     }
 
     @Override
@@ -49,5 +67,10 @@ public final class BraveWebSearchClient implements WebSearchClient {
     @Override
     public List<String> sampleQueries() {
         return sampleQueries;
+    }
+
+    @Override
+    public String connectionNotice() {
+        return connectionNotice.get();
     }
 }

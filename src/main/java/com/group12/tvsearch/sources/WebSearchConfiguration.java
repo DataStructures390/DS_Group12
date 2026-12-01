@@ -1,32 +1,61 @@
 package com.group12.tvsearch.sources;
 
+import com.group12.tvsearch.ai.CallBudget;
 import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
  * search.web.provider selects the web search adapter:
- * none (default) returns nothing; brave-fixture returns offline fake data in Brave's format.
- * There is deliberately no live Brave option yet: it requires an approved plan and key.
+ * none (default) returns nothing; brave-fixture returns offline fake data in Brave's format;
+ * brave-live calls the Brave Web Search API with BRAVE_SEARCH_API_KEY from the environment.
+ * A missing key does not stop startup: searches then report that web search is not connected.
  */
 @Configuration
 public class WebSearchConfiguration {
     public static final String FIXTURE_SOURCE = "BRAVE_FIXTURE";
     public static final String FIXTURE_NOTICE =
         "Brave 搜尋介面測試：以下全部是假資料，網址無法開啟，不是真實網頁。";
+    public static final String LIVE_SOURCE = "BRAVE";
+    public static final String LIVE_NOTICE =
+        "Brave 網頁搜尋結果：已去重並依本專案公式排序；來源可信度仍需自行判斷。";
 
-    @Bean
-    WebSearchClient webSearchClient(@Value("${search.web.provider:none}") String provider) {
-        return switch (provider.trim().toLowerCase(java.util.Locale.ROOT)) {
+    @Bean(name = "webSearchClient")
+    WebSearchClient configuredWebSearchClient(
+            @Value("${search.web.provider:none}") String provider,
+            @Value("${BRAVE_SEARCH_API_KEY:}") String braveKey,
+            @Value("${search.web.brave.max-calls:30}") int maxCalls,
+            @Value("${search.web.brave.timeout-seconds:5}") int timeoutSeconds) {
+        return webSearchClient(provider, braveKey, maxCalls, Duration.ofSeconds(timeoutSeconds));
+    }
+
+    /** Offline providers only; kept for tests and callers without live settings. */
+    WebSearchClient webSearchClient(String provider) {
+        return webSearchClient(provider, "", 0, Duration.ofSeconds(5));
+    }
+
+    WebSearchClient webSearchClient(String provider, String braveKey, int maxCalls, Duration timeout) {
+        return switch (provider.trim().toLowerCase(Locale.ROOT)) {
             case "none" -> new NoOpWebSearchClient();
             case "brave-fixture" -> {
                 FixtureBraveTransport transport = FixtureBraveTransport.fromClasspath();
                 yield new BraveWebSearchClient(transport, new BraveResultMapper(Clock.systemUTC()),
                     FIXTURE_SOURCE, FIXTURE_NOTICE, transport.sampleQueries());
             }
+            case "brave-live" -> {
+                BraveHttpTransport transport = BraveHttpTransport.create(braveKey, timeout, new CallBudget(maxCalls));
+                yield new BraveWebSearchClient(transport, new BraveResultMapper(Clock.systemUTC()),
+                    LIVE_SOURCE, LIVE_NOTICE, List.of(), () -> transport.configured()
+                        ? "已連接 Brave 網頁搜尋（本次啟動已用 " + transport.budget().used() + "／"
+                            + transport.budget().limit() + " 次）。"
+                        : "尚未設定 Brave 金鑰（BRAVE_SEARCH_API_KEY），網頁搜尋未連接。");
+            }
             default -> throw new IllegalStateException(
-                "Unknown search.web.provider; use none or brave-fixture");
+                "Unknown search.web.provider; use none, brave-fixture or brave-live");
         };
     }
 }

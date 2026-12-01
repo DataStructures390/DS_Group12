@@ -72,3 +72,6 @@ footer { background: #f8f9fa; border-top: 1px solid #f0f1f3; color: #80868b; fon
   footer { padding: 16px 20px; flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* AI fallback (A/live-foundation): separate from formal results; D may restyle. */
+.ai-candidates { margin-top: 8px; padding-top: 20px; border-top: 1px dashed #dadce0; }
+.ai-candidates .ai-label { font-size: 15px; font-weight: 600; color: #5f6368; margin: 18px 0 12px; }

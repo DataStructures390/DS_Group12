@@ -24,13 +24,31 @@ function safeLink(result) {
 }
 function render(items) {
   results.replaceChildren();
-  for (const item of items) {
+  for (const item of items) results.append(resultCard(item));
+}
+// AI fallback (A/live-foundation): AI-guessed series re-confirmed by web search, kept apart from
+// the formal results and always labelled as a guess. D may restyle this section later.
+function renderAiCandidates(data) {
+  const candidates = data.aiCandidates || [];
+  if (!candidates.length && !data.aiNotice) return;
+  const section = element('section', undefined, 'ai-candidates');
+  section.setAttribute('aria-label', 'AI 推測的可能影集');
+  if (data.aiNotice) section.append(element('p', data.aiNotice, 'meta'));
+  for (const candidate of candidates) {
+    section.append(element('h2', candidate.label, 'ai-label'));
+    for (const item of candidate.results) section.append(resultCard(item));
+  }
+  results.append(section);
+}
+function resultCard(item) {
+  {
     const r = item.result;
     const card = element('article', undefined, 'result');
     const demo = r.source === 'LOCAL_DEMO';
     const sourceLabel = demo ? '本地虛構文件' : r.source === 'CURATED_LOCAL' ? '人工核對 Wikipedia 連結'
       : r.source === 'TMDB_CATALOG' ? 'TMDB 影集資料快取'
-      : r.source === 'BRAVE_FIXTURE' ? `Brave 假資料（不可開啟）· ${r.url}` : r.source;
+      : r.source === 'BRAVE_FIXTURE' ? `Brave 假資料（不可開啟）· ${r.url}`
+      : r.source === 'BRAVE' ? `Brave 網頁搜尋 · ${hostOf(r.url)}` : r.source;
     card.append(element('p', `${sourceLabel} · ${labels[r.category] || r.category}`, 'meta'));
     const heading = element('h2');
     const href = safeLink(r);
@@ -43,11 +61,14 @@ function render(items) {
     details.append(element('p', `關鍵字 K ${r.keywordRelevance.toFixed(1)} · 影集 M ${r.seriesRelevance.toFixed(1)} · 來源 S ${r.sourceRelevance.toFixed(1)} · 日期 F ${r.freshness.toFixed(1)}`));
     if (demo || r.source === 'CURATED_LOCAL' || r.source === 'TMDB_CATALOG') details.append(element('p',
       `K：查詢詞在索引欄位的覆蓋率；M：查詢詞在${demo ? '虛構劇名與示範別名' : '原名與有出處別名'}的覆蓋率。S/F 缺少可靠資料，以 0 分處理；不代表來源評價低。`));
-    if (r.source === 'BRAVE_FIXTURE') details.append(element('p',
+    if (r.source === 'BRAVE_FIXTURE' || r.source === 'BRAVE') details.append(element('p',
       'K：查詢詞在標題與摘要的覆蓋率；M：查詢詞在標題的覆蓋率；S：依網域的初始來源權重（待校準）；F：依網頁日期，30 天內 100 分，3 年後 0 分。'));
     card.append(details);
-    results.append(card);
+    return card;
   }
+}
+function hostOf(url) {
+  try { return new URL(url).hostname; } catch { return ''; }
 }
 let metadataRequest;
 async function loadSeries(query) {
@@ -123,6 +144,7 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
     const data = await response.json();
     if (activeRequest !== request) return;
     render(data.results);
+    renderAiCandidates(data);
     // Only plain "nothing matched" statuses get example/category hints; rejected or
     // ambiguous queries and an expired catalog are not fixed by switching category.
     if (!data.results.length && !NO_MATCH_STATUSES.has(data.status)) {

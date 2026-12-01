@@ -1,6 +1,14 @@
 package com.group12.tvsearch.service;
 
+import com.group12.tvsearch.ai.AiSuggester;
+import com.group12.tvsearch.ai.AiSuggestionOutcome;
+import com.group12.tvsearch.ai.NoOpAiSuggester;
+import com.group12.tvsearch.ai.SeriesRecognizer;
+import com.group12.tvsearch.model.AiCandidateResult;
+import com.group12.tvsearch.model.ScoredSearchResult;
 import com.group12.tvsearch.model.SearchResult;
+import com.group12.tvsearch.model.WebSearchOutcome;
+import java.util.ArrayList;
 import com.group12.tvsearch.query.QueryProcessor;
 import com.group12.tvsearch.ranking.RankingAlgorithm;
 import com.group12.tvsearch.ranking.ResultMerger;
@@ -28,6 +36,10 @@ public class DefaultSearchService implements SearchService {
     private final LocalSearchProvider local;
     private final Optional<CuratedSearchProvider> curated;
     private final Optional<PopularSearchProvider> popular;
+    private final AiSuggester ai;
+    private final SeriesRecognizer recognizer;
+    /** Results kept per confirmed AI candidate; the formal list keeps the requested limit. */
+    static final int MAX_AI_CANDIDATE_RESULTS = 3;
 
     public DefaultSearchService(WebSearchClient web, QueryProcessor processor,
                                 ResultMerger merger, RankingAlgorithm ranking) {
@@ -46,11 +58,20 @@ public class DefaultSearchService implements SearchService {
         this(web, processor, merger, ranking, local, curated, Optional.empty());
     }
 
-    @Autowired
     public DefaultSearchService(WebSearchClient web, QueryProcessor processor,
                                 ResultMerger merger, RankingAlgorithm ranking,
                                 LocalSearchProvider local, Optional<CuratedSearchProvider> curated,
                                 Optional<PopularSearchProvider> popular) {
+        this(web, processor, merger, ranking, local, curated, popular,
+            new NoOpAiSuggester(), query -> SeriesRecognizer.Recognition.UNAVAILABLE);
+    }
+
+    @Autowired
+    public DefaultSearchService(WebSearchClient web, QueryProcessor processor,
+                                ResultMerger merger, RankingAlgorithm ranking,
+                                LocalSearchProvider local, Optional<CuratedSearchProvider> curated,
+                                Optional<PopularSearchProvider> popular,
+                                AiSuggester ai, SeriesRecognizer recognizer) {
         this.web = web;
         this.processor = processor;
         this.merger = merger;
@@ -58,6 +79,8 @@ public class DefaultSearchService implements SearchService {
         this.local = local;
         this.curated = curated;
         this.popular = popular;
+        this.ai = ai;
+        this.recognizer = recognizer;
     }
 
     @Override
@@ -89,15 +112,63 @@ public class DefaultSearchService implements SearchService {
         }
         // Ask for the widest candidate pool so category filtering and URL de-duplication
         // happen before Top-K; the web client clamps this to its own per-request maximum.
-        List<SearchResult> candidates = web.search(normalized, MAX_LIMIT);
-        if (candidates.isEmpty()) {
-            return new SearchResponse(query, "NO_LIVE_SEARCH",
-                    "沒有符合的本地文件；" + web.emptyNotice(), List.of());
+        WebSearchOutcome primary = web.searchOutcome(normalized, MAX_LIMIT);
+        Fallback fallback = aiFallback(query, normalized, primary, category);
+        if (primary.failed()) {
+            return new SearchResponse(query, "NO_LIVE_SEARCH", "沒有符合的本地文件；" + primary.problem(),
+                    List.of(), fallback.candidates(), fallback.notice());
         }
-        List<SearchResult> filtered = candidates.stream()
+        if (primary.results().isEmpty()) {
+            return new SearchResponse(query, "NO_LIVE_SEARCH", "沒有符合的本地文件；" + web.emptyNotice(),
+                    List.of(), fallback.candidates(), fallback.notice());
+        }
+        List<SearchResult> filtered = primary.results().stream()
                 .filter(r -> category == null || r.category() == category).toList();
         return new SearchResponse(query, filtered.isEmpty() ? "NO_RESULTS" : "RESULTS_FROM_PROVIDER",
-                web.resultNotice(),
-                ranking.rank(merger.deduplicate(filtered), boundedLimit));
+                web.resultNotice(), ranking.rank(merger.deduplicate(filtered), boundedLimit),
+                fallback.candidates(), fallback.notice());
+    }
+
+    private record Fallback(List<AiCandidateResult> candidates, String notice) {
+        static Fallback none(String notice) { return new Fallback(List.of(), notice); }
+    }
+
+    /**
+     * Minimal fallback (to be replaced by C's full state machine): only when the series is not
+     * recognized, ask the AI once for 1-3 candidates and re-search each one on the web. The
+     * trigger ignores how many web results came back, so a query such as 芒果 that returns many
+     * unrelated pages still reaches the AI. Candidates without web results are not shown.
+     */
+    private Fallback aiFallback(String query, String normalized, WebSearchOutcome primary,
+                                ResultCategory category) {
+        if (!ai.enabled()) return Fallback.none(null);
+        if (category != null) return Fallback.none("AI 補救只在「全部」分類執行。");
+        if (primary.failed()) return Fallback.none("網頁搜尋未連接，無法確認 AI 候選，略過 AI 補救。");
+        SeriesRecognizer.Recognition recognition = recognizer.recognize(query);
+        if (recognition == SeriesRecognizer.Recognition.RECOGNIZED) return Fallback.none(null);
+        if (recognition == SeriesRecognizer.Recognition.UNAVAILABLE) {
+            return Fallback.none("影集辨識未啟用或暫時無法使用（需開啟 TMDB），略過 AI 補救。");
+        }
+        AiSuggestionOutcome suggestion = ai.suggest(normalized);
+        if (suggestion.problem() != null) return Fallback.none(suggestion.problem());
+        if (suggestion.candidates().isEmpty()) return Fallback.none("辨識不到影集；AI 沒有提出可能的影集。");
+        List<AiCandidateResult> confirmed = new ArrayList<>();
+        String stopped = null;
+        for (String candidate : suggestion.candidates()) {
+            WebSearchOutcome outcome = web.searchOutcome(processor.normalize(candidate), MAX_LIMIT);
+            if (outcome.failed()) {
+                stopped = outcome.problem();
+                break;
+            }
+            List<ScoredSearchResult> ranked = ranking.rank(merger.deduplicate(outcome.results()),
+                    MAX_AI_CANDIDATE_RESULTS);
+            if (!ranked.isEmpty()) confirmed.add(AiCandidateResult.of(candidate, ranked));
+        }
+        String notice = confirmed.isEmpty()
+                ? "辨識不到影集；AI 推測的「" + String.join("」「", suggestion.candidates())
+                    + "」重新搜尋後都沒有找到結果。"
+                : "辨識不到影集，已請 AI 推測一次並用網頁搜尋重新確認；下方「可能是」不是正式結果。";
+        if (stopped != null) notice += "（部分候選未能確認：" + stopped + "）";
+        return new Fallback(confirmed, notice);
     }
 }
