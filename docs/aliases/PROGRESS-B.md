@@ -14,7 +14,7 @@
 | 人工查核別名（標準答案與補缺漏） | 26 部、91 筆，已合併；第一批查熱門清單前 20 部缺 zh-TW 的影集，補上 4 部，16 部待確認 | `B/alias-data`，PR #16；`B/taiwan-titles`，PR #36 |
 | TMDB 翻譯自動匯入 | 已合併（2026-12-01）；真實匯入 497／500 部，其餘 3 部等 A 的 `A/tmdb-translations-row-skip` | `B/tmdb-translations-import`，PR #30 |
 | 涵蓋率與準確度檢查 | 已合併（2026-12-02）；摘要在 `coverage.md`，#36 之後的數字待重跑 | `B/alias-coverage`，PR #35 |
-| 演員找影集 | 已合併（2026-12-01）；等 A 接進搜尋服務（Issue #34，A 併入 #37 的 PR 2）；Bean 由 B 提供，未開始 | `B/actor-search`，PR #32 |
+| 演員找影集 | 已合併（2026-12-01）；等 A 接進搜尋服務（Issue #34，A 併入 #37 的 PR 2）；Bean 已寫完，待合併 | `B/actor-search`，PR #32；`B/person-config`，PR #38 |
 | 第 2 階段（測試案例、報告段落） | 未開始 | — |
 
 ## PR 與測試
@@ -30,9 +30,10 @@
 | #30（已合併） | `main` | 通過 | 345 個測試通過 |
 | #35（已合併） | `main` | 通過 | 368 個測試通過 |
 | #36（已合併） | `main` | 通過 | 358 個測試通過（只新增資料；和 #35 一起跑是 368 個） |
+| #38（open） | `main` | 通過 | 483 個測試通過 |
 
 - 以上本機測試在專案的暫存副本執行。合併 #35、#36 與 C 的 #19、#21、#23 後的 `main`（`6ab9da7`）：CI 通過，479 個測試通過。
-- B 目前沒有待合併的程式或資料 PR。
+- B 目前待合併的程式 PR 只有 #38。
 
 ## 別名資料
 
@@ -79,12 +80,12 @@ JSON 共 26 部、91 筆。其中 22 部當作檢查 TMDB 翻譯的標準答案�
 - Issue #26：每次多查的劇名數 N=1，做成設定值；同一網址保留四因素總分較高的那筆；Bean 由 B 提供（#31 已完成）。
 - 同名影集不觸發 AI：A 會在 `AiConfiguration` 先判斷 `isAmbiguous()`（#37 的 PR 1）。
 - 一致率範圍、中文對應、演員作品排序：A 已寫進任務檔。
-- Issue #34（答覆在 #37）：辨識不到影集時才查演員；是不是已知劇名只用本機資料判斷；畫面劇名用 zh-TW，沒有就用原名，續搜用英文名或原名；`PersonCreditsSource` 的 Bean 由 A 建立，`ActorRecognizer`、`ActorSeriesFinder` 的 Bean 由 B 在 `person/` 提供。
+- Issue #34（答覆在 #37）：辨識不到影集時才查演員；是不是已知劇名只用本機資料判斷；畫面劇名用 zh-TW，沒有就用原名，續搜用英文名或原名；`PersonCreditsSource` 的 Bean 由 A 建立，`ActorRecognizer`、`ActorSeriesFinder` 的 Bean 由 B 在 `person/` 提供（#38）。
 - 缺 zh-TW 的前 20 部，劇名與 TMDB ID 可以給 AI 工具查來源（B 轉述）。
 
 ## 下一步
 
-1. 開 `B/person-config`，在 `person/` 提供 `ActorRecognizer`、`ActorSeriesFinder` 的 Bean（Issue #34、#37）。
+1. 請 A 審查並合併 #38。
 2. 重新打包、重跑涵蓋率指令，更新 `coverage.md`。
 3. 補實測截圖與台灣譯名補測名單到 #30。
 4. A 的 `A/tmdb-translations-row-skip` 合併後，重跑譯名匯入，補剩下的 3 部。
