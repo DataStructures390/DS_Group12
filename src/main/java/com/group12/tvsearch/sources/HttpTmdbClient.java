@@ -162,7 +162,8 @@ public class HttpTmdbClient implements TmdbClient, TmdbCatalogSource {
         return Optional.of(new Series(id, originalTitle, String.join(",", origins), "tmdb:tv:" + id));
     }
 
-    private JsonNode get(String relativeUrl) {
+    /** One GET with this client's credentials, timeout and typed errors; shared with TmdbPersonCreditsSource. */
+    JsonNode get(String relativeUrl) {
         String requestPath = relativeUrl;
         if (!apiKey.isEmpty()) {
             requestPath += (relativeUrl.contains("?") ? "&" : "?") + "api_key=" + apiKey;

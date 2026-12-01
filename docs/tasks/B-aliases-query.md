@@ -9,6 +9,19 @@
 
 B 不需要任何金鑰：演員資料由 A 提供的 `PersonCreditsSource` 介面取得，開發時用它的假實作。
 
+## 已和 B 確認的規則（2026-12-01，A 記錄）
+
+1. **一致率的範圍**：TMDB 翻譯與人工查核的一致率，只比對**在本機熱門 500 部資料庫內**的影集。報告要寫明實際比對的部數，以及各語言的比對筆數。
+2. **語言對應**：人工查核的 `zh-Hant` 對 TMDB 的 `zh-TW`，`zh-Hans` 對 `zh-CN`。只和 `zh-HK` 相同的另外列出，**不算一致**。
+3. **演員作品排序**：演出集數（`episodeCount`）2 集以下算**客串**；主演排在客串前面，同一組內再依首播年份由新到舊排列。
+
+A 提供的資料來源（分支 `A/tmdb-translations`、`A/tmdb-person-source`）：
+
+- `TmdbClient.tvTranslations(tvId)`、`tvAlternativeTitles(tvId)`；假資料 `TmdbFixtureClient`（TV ID 900001–900003：一部缺 zh-TW、兩部共用一個 zh-CN 譯名）。
+- `PersonCreditsSource.searchPerson(名字)`：每位候選有 TMDB person ID、名字、also_known_as、知名部門、熱門度，最多 3 位。
+- `PersonCreditsSource.tvCredits(personId)`：每部參演影集有 TMDB TV ID、劇名、原名、類型 ID、首播日期、角色名、`episodeCount`。同一部劇多個角色時合併成一筆（角色名以「 / 」連接，集數取較大值）。
+- 假資料 `FixturePersonCreditsSource`（person ID 800001–800004）：800001 有主演、客串 1 集、2 集（客串上限邊界）、動畫與實境作品；800002 與 800003 同名；800004 只演電影，`tvCredits` 為空。
+
 ---
 
 ## 第 0 階段（不寫程式，可立即開始）
