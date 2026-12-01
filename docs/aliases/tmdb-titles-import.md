@@ -1,0 +1,36 @@
+# TMDB 譯名匯入（熱門 500 部）
+
+替已匯入的熱門資料庫補上各語言劇名。只有自己有 TMDB 金鑰、並自己確認 TMDB 使用條款的人在本機執行；資料庫不提交、不互傳。
+
+## 執行
+
+1. 先備份 `tmdb-popular.sqlite`。
+2. 重新打包：`.\mvnw.cmd clean package`。
+3. 在有金鑰的 PowerShell 視窗執行（金鑰放環境變數，不要寫在指令裡）：
+
+```powershell
+java "-Dloader.main=com.group12.tvsearch.sources.PopularCatalogImportCommand" -cp target/tvseries-search-0.1.0-SNAPSHOT.jar org.springframework.boot.loader.launch.PropertiesLauncher "<資料庫路徑>" --approved-use --translations
+```
+
+`--approved-use` 表示執行者已確認用途，不是程式代替 TMDB 授權。最後一行是結果：
+
+| 結果 | 意思 |
+| --- | --- |
+| `COMPLETE` | 全部完成 |
+| `COMPLETE_WITH_FAILURES` | 有影集讀取失敗；再執行一次只會重試失敗的 |
+| `TOO_MANY_FAILURES` | 連續 5 部失敗，停止；確認網路後再執行 |
+| `REQUEST_BUDGET` | 用完單次 2500 個請求；再執行會續跑 |
+| `CATALOG_EMPTY` | 還沒匯入熱門 500 部 |
+| `AUTHENTICATION`、`RATE_LIMITED`、`INTERRUPTED` | 立刻停止；已完成的保留，處理原因後再執行 |
+
+匯入後重新啟動網站才會讀到新譯名。
+
+## 規則
+
+- 每部 2 個請求（翻譯、其他名稱），每個請求前等 350ms，不自動重試；500 部約 1,000 個請求。
+- 一部影集的譯名與完成紀錄在同一個交易寫入；第二個請求失敗時，這部什麼都不存。
+- 譯名存在 `tmdb_title`，記錄來源（TMDB 翻譯／TMDB 其他名稱）、語言、地區、類型、取得時間；和人工查核（`VERIFIED`）的別名分開。TMDB 其他名稱只有地區，語言留空。
+- 空白名稱略過；同一部、同語言地區重複的略過；其他名稱和翻譯相同時只留翻譯。不同語言用同一個名稱時都保留，供計算涵蓋率。
+- 同一部影集的名稱同時有人工查核與 TMDB 時，視為同一個候選；不同影集同名時全部列出，不代為挑選。
+- 期限沿用熱門資料庫（匯入開始後六個月），補譯名不會延長。
+- 只比對完整名稱；暱稱、錯字與部分名稱不在這裡處理。
