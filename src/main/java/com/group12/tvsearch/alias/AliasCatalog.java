@@ -55,6 +55,10 @@ public final class AliasCatalog {
         }
     }
 
+    public static AliasCatalog empty() {
+        return new AliasCatalog(List.of(), List.of());
+    }
+
     public static AliasCatalog fromClasspath() throws IOException {
         return fromClasspath(RESOURCE, Clock.systemUTC());
     }

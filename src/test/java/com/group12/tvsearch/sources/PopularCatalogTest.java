@@ -154,7 +154,7 @@ class PopularCatalogTest {
         assertTrue(VerifiedSeriesResolver.sameCountries("", ""));
     }
 
-    @Test void ambiguousTitleKeepsItsExplanationInsteadOfTheCatalogDescription() throws Exception {
+    @Test void ambiguousTitleListsEveryCandidateWithItsExplanation() throws Exception {
         // Two synthetic series that share one original title (e.g. a remake under the same name).
         var store = store(2);
         store.addPage(new TmdbCatalogSource.Page(1, 1, List.of(1L, 2L)));
@@ -164,9 +164,16 @@ class PopularCatalogTest {
 
         var ambiguous = provider.search("Shared Synthetic Title", 10, null);
         assertEquals("AMBIGUOUS_SERIES", ambiguous.status());
-        assertTrue(ambiguous.results().isEmpty());
+        assertEquals(Set.of("https://www.themoviedb.org/tv/1", "https://www.themoviedb.org/tv/2"),
+            ambiguous.results().stream().map(r -> r.result().url()).collect(java.util.stream.Collectors.toSet()));
         assertNotEquals(provider.description(), ambiguous.message());
         assertTrue(ambiguous.message().contains("多個"), ambiguous.message());
+        assertTrue(ambiguous.message().contains("2 部"), ambiguous.message());
+        assertEquals(1, provider.search("Shared Synthetic Title", 1, null).results().size());
+        // Nothing to disambiguate in a category without documents.
+        var otherCategory = provider.search("Shared Synthetic Title", 10, ResultCategory.PROFESSIONAL_REVIEW);
+        assertEquals("NO_RESULTS", otherCategory.status());
+        assertTrue(otherCategory.results().isEmpty());
 
         // A plain miss still carries the catalog description, and a hit is unchanged.
         var miss = provider.search("zzzz-no-such-series", 10, null);
