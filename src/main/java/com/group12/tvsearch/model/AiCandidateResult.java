@@ -6,7 +6,10 @@ import java.util.List;
  * An AI-proposed series name that a fresh web search confirmed has results.
  * Shown apart from the formal results and always labelled as an AI guess.
  */
-public record AiCandidateResult(String candidate, String label, List<ScoredSearchResult> results) {
+public record AiCandidateResult(String candidate, String label, List<ScoredSearchResult> results, String participation) {
+    public AiCandidateResult(String candidate, String label, List<ScoredSearchResult> results) {
+        this(candidate,label,results,"");
+    }
     public AiCandidateResult {
         results = List.copyOf(results);
     }

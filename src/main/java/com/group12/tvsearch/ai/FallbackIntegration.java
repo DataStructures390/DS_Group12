@@ -1,0 +1,152 @@
+package com.group12.tvsearch.ai;
+
+import com.group12.tvsearch.fallback.*;
+import com.group12.tvsearch.fallback.FallbackTypes.*;
+import com.group12.tvsearch.model.*;
+import com.group12.tvsearch.person.*;
+import com.group12.tvsearch.query.*;
+import com.group12.tvsearch.ranking.*;
+import com.group12.tvsearch.service.*;
+import com.group12.tvsearch.sources.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/** A-owned composition root. Each session captures its own callbacks/counters across C's workers. */
+@Component
+public final class FallbackIntegration {
+    private final WebSearchClient web;
+    private final TmdbClient tmdb;
+    private final PersonCreditsSource people;
+    private final ActorRecognizer actorRecognizer;
+    private final ActorSeriesFinder actorFinder;
+    private final AiSuggester ai;
+    private final KeywordExpander aliases;
+    private final Optional<PopularSearchProvider> popular;
+    private final Optional<CuratedSearchProvider> curated;
+    private final LocalSearchProvider local;
+    private final ResultVerifier.Catalog catalog;
+    private final FallbackPolicy policy;
+    private final FallbackSearchCache<String,SearchResponse> snapshots;
+    private final QueryProcessor processor=new QueryProcessor();
+
+    public FallbackIntegration(WebSearchClient web,TmdbClient tmdb,PersonCreditsSource people,
+            ActorRecognizer actorRecognizer,ActorSeriesFinder actorFinder,AiSuggester ai,KeywordExpander aliases,
+            Optional<PopularSearchProvider> popular,Optional<CuratedSearchProvider> curated,LocalSearchProvider local,
+            @Value("${search.popular.database:data/tmdb-popular.sqlite}") String database,
+            @Value("${search.web.cache-seconds:300}") int cacheSeconds,
+            @Value("${search.web.cache-capacity:256}") int capacity,
+            @Value("${search.web.max-extra-queries:1}") int extra,
+            @Value("${search.fallback.related-queries:2}") int related,
+            @Value("${search.fallback.max-searches:6}") int maxSearches,
+            @Value("${search.fallback.required-results:3}") int required,
+            @Value("${search.fallback.minimum-score:45}") double score,
+            @Value("${search.web.brave.timeout-seconds:5}") int webTimeout,
+            @Value("${ai.timeout-seconds:10}") int aiTimeout,
+            @Value("${search.fallback.total-timeout-seconds:60}") int totalTimeout) throws Exception {
+        this.web=web; this.tmdb=tmdb; this.people=people; this.actorRecognizer=actorRecognizer; this.actorFinder=actorFinder;
+        this.ai=ai; this.aliases=aliases; this.popular=popular; this.curated=curated; this.local=local;
+        if(maxSearches>6) throw new IllegalArgumentException("每次網頁搜尋不可超過 6 次。");
+        policy=new FallbackPolicy(extra,related,maxSearches,300,required,score,
+            Duration.ofSeconds(Math.max(webTimeout,aiTimeout)),Duration.ofSeconds(totalTimeout));
+        snapshots=new FallbackSearchCache<>(Duration.ofSeconds(cacheSeconds),capacity,Clock.systemUTC());
+        catalog=ResultVerifier.Catalog.load(popular,database);
+    }
+
+    public SearchResponse search(String query,int limit,ResultCategory category,Long personId) {
+        String normalized=processor.normalize(query);
+        if(normalized.isBlank()) return new SearchResponse(query,"EMPTY_QUERY","請輸入影集名稱。",List.of());
+        if(query.length()>300 || normalized.length()>300) return new SearchResponse(query,"QUERY_TOO_LONG","請使用 300 字以內的查詢。",List.of());
+        if(personId!=null && personId<=0) return new SearchResponse(query,"INVALID_PERSON_ID","演員 ID 必須是正整數。",List.of());
+        var loaded=snapshots.get(normalized+"\u0000"+personId,() -> run(query,personId),response ->
+            !Set.of("PROVIDER_ERROR","TIMEOUT","INTERRUPTED","LIMIT_REACHED","INVALID_SELECTION","CATALOG_EXPIRED").contains(response.status()));
+        var response=loaded.value();
+        var results=response.results().stream().filter(r -> category==null || r.result().category()==category)
+            .limit(Math.max(1,Math.min(50,limit))).toList();
+        var candidates=response.aiCandidates().stream().map(c -> new AiCandidateResult(c.candidate(),c.label(),
+            c.results().stream().filter(r -> category==null || r.result().category()==category).toList(),c.participation()))
+            .filter(c -> !c.results().isEmpty()).toList();
+        var d=loaded.hit() ? new SearchDiagnostics(0,0,0,1,true,0) : response.diagnostics();
+        String status=category!=null && results.isEmpty() && response.status().endsWith("RESULTS") ? "NO_RESULTS" : response.status();
+        String message=response.message()+(loaded.hit()?"（重用尚未到期的搜尋快照，未發出新的網頁請求。）":"");
+        return new SearchResponse(query,status,message,results,candidates,response.aiNotice(),response.trace(),response.actor(),d);
+    }
+
+    private SearchResponse local(String q) {
+        if(popular.isPresent()) return popular.get().search(q,50,null);
+        if(curated.isPresent()) return curated.get().search(q,50,null);
+        var rows=local==null ? List.<SearchResult>of() : local.search(processor.normalize(q));
+        return new SearchResponse(q,rows.isEmpty()?"NO_LIVE_SEARCH":"LOCAL_DEMO_RESULTS",
+            rows.isEmpty()?"沒有符合的本地文件；"+web.emptyNotice():"本地虛構示範資料；不是即時網頁結果。來源與日期未評分，S/F 為 0。",
+            new RankingAlgorithm().rank(new ResultMerger().deduplicate(rows),50));
+    }
+
+    private SearchResponse run(String query,Long selected) {
+        var webCalls=new AtomicInteger(); var aiCalls=new AtomicInteger(); var tmdbCalls=new AtomicInteger(); var hits=new AtomicInteger();
+        var problem=new java.util.concurrent.atomic.AtomicReference<String>();
+        TmdbClient scopedTmdb=tmdb instanceof HttpTmdbClient http ? http.withRequestObserver(tmdbCalls::addAndGet) : tmdb;
+        PersonCreditsSource scopedPeople=people instanceof TmdbPersonCreditsSource http ? http.withRequestObserver(tmdbCalls::addAndGet) : people;
+        // Live instances are request-scoped so concurrent searches never share measuring state.
+        var actors=people instanceof TmdbPersonCreditsSource ? new ActorSearchAdapter(scopedPeople,catalog)
+            : new ActorSearchAdapter(scopedPeople,catalog,actorRecognizer,actorFinder);
+        var verifier=new ResultVerifier(catalog,scopedTmdb);
+        var initial=local(query);
+        if(initial.status().equals("CATALOG_EXPIRED")) return initial;
+        Set<Long> known=catalog.ids(query);
+        if(web instanceof NoOpWebSearchClient) {
+            var actor=known.isEmpty()?actors.recognize(query,selected):ActorSearchResult.empty();
+            return new SearchResponse(query,actor.status().equals("UNAVAILABLE")?"PROVIDER_ERROR":initial.status(),
+                actor.status().equals("UNAVAILABLE")?actor.message():initial.message(),initial.results(),List.of(),null,
+                List.of(),actor,new SearchDiagnostics(0,0,tmdbCalls.get(),0,false,0));
+        }
+        var actorState=new java.util.concurrent.atomic.AtomicReference<>(ActorSearchResult.empty());
+        Recognition recognition=known.size()>1?Recognition.AMBIGUOUS:known.size()==1?Recognition.RECOGNIZED:Recognition.UNRECOGNIZED;
+        WebSearchClient search=(term,max) -> {
+            var localRows=local(term).results().stream().map(ScoredSearchResult::result).toList();
+            var outcome=web.searchOutcome(term,50);
+            webCalls.addAndGet(outcome.requests()); if(outcome.cacheHit()) hits.incrementAndGet();
+            if(outcome.failed()) { problem.set(outcome.problem()); throw new IllegalStateException("網頁搜尋無法使用。"); }
+            var rows=new ArrayList<>(localRows); rows.addAll(outcome.results());
+            return new ResultMerger().deduplicate(rows);
+        };
+        var ports=new FallbackPorts(search,aliases,term -> {
+            if(known.isEmpty()) {
+                var found=actors.recognize(query,selected); actorState.set(found);
+                if(found.status().equals("UNAVAILABLE") || found.status().equals("INVALID_SELECTION")) {
+                    problem.set(found.message()); throw new IllegalStateException("演員資料無法使用。");
+                }
+                found.series().forEach(s -> { verifier.addIdentity(s.tmdbTvId(),s.name()); verifier.addIdentity(s.tmdbTvId(),s.originalName()); });
+            }
+            return recognition;
+        },term -> actors.matches(),
+            (context,row) -> {
+                try { return verifier.verify(context,row); }
+                catch(TmdbAccessException e) { problem.set("影集驗證暫時無法使用。"); throw e; }
+            },(name,candidate) -> actors.participation(candidate,verifier),new AiFallbackAdapter(ai,aiCalls::addAndGet,problem::set));
+        var outcome=new FallbackEngine(policy,ports).search(new Request(query,null,known.isEmpty(),50));
+        var actor=actorState.get();
+        var formal=new ArrayList<SearchResult>(); outcome.results().forEach(r -> formal.add(r.result()));
+        // Self-authored demo documents stay explicitly synthetic, never evidence for a real TV identity.
+        initial.results().stream().map(ScoredSearchResult::result).filter(r -> r.source().equals("LOCAL_DEMO")).forEach(formal::add);
+        // A provider error must not hide usable local candidates that C could not inspect after an exception.
+        if(outcome.status()==Status.PROVIDER_ERROR || outcome.status()==Status.TIMEOUT)
+            initial.results().stream().map(ScoredSearchResult::result)
+                .filter(r -> verifier.verify(new VerificationQuery(query,query,Stage.ORIGINAL,null),r)).forEach(formal::add);
+        var candidates=outcome.aiCandidates().stream().map(c -> new AiCandidateResult(c.query(),c.label(),c.results(),
+            actor.selectedPersonId()==null?"":c.participation().label())).toList();
+        String message=outcome.message()+(problem.get()==null?"":" "+problem.get());
+        if(formal.stream().anyMatch(r -> r.source().startsWith("BRAVE"))) message+=" "+web.resultNotice();
+        else if(formal.isEmpty() && problem.get()==null) message+=" "+web.emptyNotice();
+        var traces=outcome.trace().stream().map(t -> t.stage()==Stage.AI_SUGGEST && aiCalls.get()==0
+            ? new Trace(t.stage(),t.query(),t.verifiedResults(),"未送出 AI 請求（未啟用、無金鑰或額度不足）。") : t).toList();
+        String status=actor.status().equals("INVALID_SELECTION")?"INVALID_SELECTION"
+            :outcome.status()==Status.NO_RESULTS && !formal.isEmpty()?"LOCAL_DEMO_RESULTS":outcome.status().name();
+        return new SearchResponse(query,status,message,
+            new RankingAlgorithm().rank(new ResultMerger().deduplicate(formal),50),candidates,
+            candidates.isEmpty()?(outcome.status()==Status.PROVIDER_ERROR?"服務未連接，略過 AI 補救。":null)
+                :"AI 推測與正式結果分開顯示；參演狀態以資料來源確認。",traces,actor,
+            new SearchDiagnostics(webCalls.get(),aiCalls.get(),tmdbCalls.get(),hits.get(),false,outcome.searchCalls()));
+    }
+}

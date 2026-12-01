@@ -1,0 +1,55 @@
+package com.group12.tvsearch.ai;
+
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.*;
+
+/** Bounded process-memory TTL cache. Same-key misses share one load; failures never persist. */
+public final class FallbackSearchCache<K,V> {
+    public record Loaded<V>(V value, boolean hit) {}
+    private record Entry<V>(V value, Instant expires) {}
+    private final Map<K, Entry<V>> entries = new LinkedHashMap<>(16, .75f, true);
+    private final Map<K, CompletableFuture<V>> flights = new HashMap<>();
+    private final Clock clock;
+    private final Duration ttl;
+    private final int capacity;
+    public FallbackSearchCache(Duration ttl, int capacity, Clock clock) {
+        if (ttl.isNegative() || capacity < 1) throw new IllegalArgumentException("快取設定無效。");
+        this.ttl=ttl; this.capacity=capacity; this.clock=clock;
+    }
+    public Loaded<V> get(K key, Supplier<V> loader, Predicate<V> cacheable) {
+        if (ttl.isZero()) return new Loaded<>(loader.get(), false);
+        CompletableFuture<V> future;
+        boolean owner;
+        synchronized(this) {
+            entries.values().removeIf(e -> !clock.instant().isBefore(e.expires()));
+            var entry=entries.get(key);
+            if (entry!=null) return new Loaded<>(entry.value(), true);
+            future=flights.get(key); owner=future==null;
+            if (owner) {
+                if (flights.size()>=capacity) throw new IllegalStateException("搜尋快取忙碌，請稍後再試。");
+                future=new CompletableFuture<>(); flights.put(key,future);
+            }
+        }
+        if (owner) {
+            try {
+                V value=loader.get();
+                synchronized(this) {
+                    if (cacheable.test(value)) {
+                        while(entries.size()>=capacity) entries.remove(entries.keySet().iterator().next());
+                        entries.put(key,new Entry<>(value,clock.instant().plus(ttl)));
+                    }
+                    flights.remove(key); future.complete(value);
+                }
+                return new Loaded<>(value,false);
+            } catch(RuntimeException | Error error) {
+                synchronized(this) { flights.remove(key); future.completeExceptionally(error); }
+                throw error;
+            }
+        }
+        try { return new Loaded<>(future.get(),true); }
+        catch(InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException("搜尋已中斷。"); }
+        catch(ExecutionException e) { throw new IllegalStateException("搜尋暫時無法使用。"); }
+    }
+}

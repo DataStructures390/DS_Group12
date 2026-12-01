@@ -8,6 +8,7 @@ let category = '';
 let activeRequest;
 let collectionExamples = [];
 let submittedQuery = '';
+let selectedPersonId;
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -36,9 +37,35 @@ function renderAiCandidates(data) {
   if (data.aiNotice) section.append(element('p', data.aiNotice, 'meta'));
   for (const candidate of candidates) {
     section.append(element('h2', candidate.label, 'ai-label'));
+    if (candidate.participation) section.append(element('p', candidate.participation, 'meta'));
     for (const item of candidate.results) section.append(resultCard(item));
   }
   results.append(section);
+}
+// Minimal integration only; D may redesign this entire presentation later.
+function renderFallback(data) {
+  const actor = data.actor;
+  if (actor && actor.status !== 'NOT_AN_ACTOR') {
+    const section = element('section');
+    section.setAttribute('aria-label', '演員搜尋');
+    section.append(element('h2', actor.message || '演員搜尋'));
+    if (actor.status === 'SEVERAL_ACTORS') for (const person of actor.candidates) {
+      const button = element('button', `${person.name}（ID ${person.personId}）`);
+      button.type = 'button';
+      button.addEventListener('click', () => { selectedPersonId = person.personId; search(submittedQuery, false); });
+      section.append(button);
+    }
+    for (const series of actor.series || []) section.append(element('p',
+      `${series.name} · ${series.role === 'MAIN' ? '主演' : series.role === 'GUEST' ? '客串' : '集數不明'} · TV ID ${series.tmdbTvId}`));
+    results.append(section);
+  }
+  if (data.trace?.length) {
+    const details = element('details'); details.append(element('summary', '搜尋與補救過程'));
+    for (const step of data.trace) details.append(element('p', `${step.stage}：${step.message}`));
+    const d = data.diagnostics;
+    if (d) details.append(element('p', `本次網頁請求 ${d.webRequests}、AI ${d.aiRequests}、TMDB ${d.tmdbRequests}、快取命中 ${d.cacheHits}`));
+    results.append(details);
+  }
 }
 function resultCard(item) {
   {
@@ -131,6 +158,7 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
     input.reportValidity();
     return;
   }
+  if (query !== submittedQuery) selectedPersonId = undefined;
   submittedQuery = query;
   document.body.classList.add('has-searched');
   if (refreshMetadata) loadSeries(query);
@@ -138,6 +166,7 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
   status.textContent = '正在搜尋…';
   const params = new URLSearchParams({ q: query, limit: '10' });
   if (category) params.set('category', category);
+  if (selectedPersonId) params.set('personId', String(selectedPersonId));
   try {
     const response = await fetch('/api/search?' + params, { signal: request.signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -145,6 +174,7 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
     if (activeRequest !== request) return;
     render(data.results);
     renderAiCandidates(data);
+    renderFallback(data);
     // Only plain "nothing matched" statuses get example/category hints; rejected or
     // ambiguous queries and an expired catalog are not fixed by switching category.
     if (!data.results.length && !NO_MATCH_STATUSES.has(data.status)) {

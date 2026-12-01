@@ -10,9 +10,19 @@ import java.util.List;
  */
 public record SearchResponse(
         String query, String status, String message, List<ScoredSearchResult> results,
-        List<AiCandidateResult> aiCandidates, String aiNotice) {
+        List<AiCandidateResult> aiCandidates, String aiNotice,
+        List<com.group12.tvsearch.fallback.FallbackTypes.Trace> trace,
+        com.group12.tvsearch.model.ActorSearchResult actor,
+        com.group12.tvsearch.model.SearchDiagnostics diagnostics) {
+    public SearchResponse(String query, String status, String message, List<ScoredSearchResult> results,
+            List<AiCandidateResult> aiCandidates, String aiNotice) {
+        this(query,status,message,results,aiCandidates,aiNotice,List.of(),
+            com.group12.tvsearch.model.ActorSearchResult.empty(),com.group12.tvsearch.model.SearchDiagnostics.empty());
+    }
     public SearchResponse {
         aiCandidates = aiCandidates == null ? List.of() : List.copyOf(aiCandidates);
+        results = List.copyOf(results);
+        trace = List.copyOf(trace);
     }
 
     public SearchResponse(String query, String status, String message, List<ScoredSearchResult> results) {

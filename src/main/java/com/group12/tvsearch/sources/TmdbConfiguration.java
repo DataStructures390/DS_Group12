@@ -11,10 +11,19 @@ public class TmdbConfiguration {
     @ConditionalOnProperty(name = "metadata.tmdb.enabled", havingValue = "true")
     public TmdbClient httpTmdbClient(@Value("${TMDB_READ_ACCESS_TOKEN:}") String token,
                                    @Value("${TMDB_API_KEY:}") String apiKey) {
-        return new HttpTmdbClient(token, apiKey);
+        return token.isBlank() && apiKey.isBlank() ? new NoOpTmdbClient() : new HttpTmdbClient(token, apiKey);
     }
 
     @Bean
     @ConditionalOnProperty(name = "metadata.tmdb.enabled", havingValue = "false", matchIfMissing = true)
     public TmdbClient noOpTmdbClient() { return new NoOpTmdbClient(); }
+
+    @Bean
+    public PersonCreditsSource personCreditsSource(TmdbClient client) {
+        if (client instanceof HttpTmdbClient http) return new TmdbPersonCreditsSource(http, "zh-TW");
+        return new PersonCreditsSource() {
+            public java.util.List<PersonCandidate> searchPerson(String q) { return java.util.List.of(); }
+            public java.util.List<TvCredit> tvCredits(long id) { return java.util.List.of(); }
+        };
+    }
 }

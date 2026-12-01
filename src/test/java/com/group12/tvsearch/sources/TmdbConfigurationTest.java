@@ -13,9 +13,13 @@ class TmdbConfigurationTest {
             assertTrue(c.getBean(TmdbClient.class).resolveSeries("Harbor").isEmpty());
         });
     }
-    @Test void explicitEnableWithMissingTokenFailsClearly() {
+    @Test void explicitEnableWithMissingTokenUsesOfflineSourceAndStarts() {
         context.withPropertyValues("metadata.tmdb.enabled=true", "TMDB_READ_ACCESS_TOKEN=", "TMDB_API_KEY=")
-            .run(c -> assertNotNull(c.getStartupFailure()));
+            .run(c -> {
+                assertNull(c.getStartupFailure());
+                assertInstanceOf(NoOpTmdbClient.class,c.getBean(TmdbClient.class));
+                assertTrue(c.getBean(PersonCreditsSource.class).searchPerson("[假資料] actor").isEmpty());
+            });
     }
     @Test void apiKeyCanEnableTheClientWithoutAReadToken() {
         context.withPropertyValues("metadata.tmdb.enabled=true", "TMDB_READ_ACCESS_TOKEN=", "TMDB_API_KEY=synthetickey")

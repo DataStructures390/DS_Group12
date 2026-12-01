@@ -41,16 +41,18 @@ public final class BraveWebSearchClient implements WebSearchClient {
     public WebSearchOutcome searchOutcome(String normalizedQuery, int limit) {
         int count = Math.max(1, Math.min(MAX_COUNT, limit));
         Optional<String> body;
+        var requests = new java.util.concurrent.atomic.AtomicInteger();
         try {
-            body = transport.fetch(normalizedQuery, count);
+            body = transport instanceof BraveHttpTransport http ? http.fetchMeasured(normalizedQuery, count, requests::addAndGet)
+                : transport.fetch(normalizedQuery, count);
         } catch (BraveSearchException e) {
-            return WebSearchOutcome.failed(e.getMessage());
+            return new WebSearchOutcome(List.of(), e.getMessage(), requests.get(), false);
         } catch (RuntimeException e) {
-            return WebSearchOutcome.failed("網頁搜尋暫時無法使用。");
+            return new WebSearchOutcome(List.of(), "網頁搜尋暫時無法使用。", requests.get(), false);
         }
         if (body.isEmpty()) return WebSearchOutcome.ok(List.of());
-        return WebSearchOutcome.ok(
-            mapper.map(body.get(), normalizedQuery, sourceLabel).stream().limit(count).toList());
+        return new WebSearchOutcome(
+            mapper.map(body.get(), normalizedQuery, sourceLabel).stream().limit(count).toList(), null, requests.get(), false);
     }
 
     @Override
