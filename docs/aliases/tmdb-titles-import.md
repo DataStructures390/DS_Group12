@@ -37,22 +37,22 @@ java "-Dloader.main=com.group12.tvsearch.sources.PopularCatalogImportCommand" -c
 
 ## 依製作國家補抓（Issue #45）
 
-先完成全球 500 部的匯入，再補抓韓、日、台、陸各 200 部；補完一樣要跑上面的 `--translations` 補譯名。執行前先備份資料庫。
+先完成全球 500 部的匯入，再補抓韓、日、台、陸各自熱門前 200 名的真人劇（已在清單裡的也算在 200 名內，只匯入缺的）；補完一樣要跑上面的 `--translations` 補譯名。執行前先備份資料庫。
 
 ```powershell
 java "-Dloader.main=com.group12.tvsearch.sources.PopularCatalogImportCommand" -cp target/tvseries-search-0.1.0-SNAPSHOT.jar org.springframework.boot.loader.launch.PropertiesLauncher "<資料庫路徑>" --approved-use --countries KR,JP,TW,CN
 ```
 
-最後一行是 `COUNTRY_IMPORT: 結果; KR=…; JP=…; TW=…; CN=…; catalog=總部數; …`：
+最後一行是 `COUNTRY_IMPORT: 結果; KR=… (new …); …; catalog=總部數; …`，KR 後面是該國算進前 200 名的部數，new 是這次新匯入的：
 
 | 結果 | 意思 |
 | --- | --- |
-| `COMPLETE` | 每國都收滿 200 部 |
-| `SOURCE_EXHAUSTED` | 有國家翻完 30 頁仍不足 200 部；後面的數字就是實際部數 |
+| `COMPLETE` | 每國都有 200 名 |
+| `SOURCE_EXHAUSTED` | 有國家翻完 30 頁仍不足 200 名；後面的數字就是實際部數 |
 | `REQUEST_BUDGET` | 用完單次 2500 個請求；再執行會續跑 |
 | `RATE_LIMITED` 等錯誤 | 立刻停止，已完成的保留；處理原因後再執行 |
 
-- 每個請求前等 350ms，不自動重試；動畫、實境等被範圍檢查剔除的也要 1 個請求，不計入 200 部。
-- 已在全球 500 部或其他國家清單裡的影集直接略過，不發請求。
+- 每個請求前等 350ms，不自動重試；動畫、實境等被範圍檢查剔除的也要 1 個請求，不計入 200 名。
+- 已在全球 500 部或其他國家清單裡的真人劇算進 200 名，不發請求；在別處已被剔除的直接略過，也不算。
 - 國家清單一旦開始，部數不能改；要改請用新的資料庫。
 - 涵蓋率報告會分段列出「全球熱門」與各國補抓。

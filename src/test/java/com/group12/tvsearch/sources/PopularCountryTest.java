@@ -62,16 +62,24 @@ class PopularCountryTest {
         return new PopularCountryImporter(source, store, () -> {}).run(countries, target, 30, budget, SILENT);
     }
 
-    @Test void collectsAcceptedSeriesPerCountrySkippingListedAndRejectedOnes() throws Exception {
-        var source = new Source(Map.of("KR", List.of(List.of(2L, 3L, 4L), List.of(5L, 6L))));
+    @Test void topSeriesAlreadyListedCountWithoutRequestsAndRejectedOnesDoNot() throws Exception {
+        var source = new Source(Map.of("KR", List.of(List.of(2L, 3L, 4L, 5L), List.of(6L))));
         assertEquals("COMPLETE", run(source, List.of("KR"), 2, 100));
-        // 2 is already in the global list and 3 was rejected there: neither costs a request.
-        assertEquals(List.of("KR#1", "tv4", "KR#2", "tv5"), source.requests);
+        // 2 is already listed and counts; 3 was rejected by the global list and does not; 4 is new.
+        assertEquals(List.of("KR#1", "tv4"), source.requests);
         var state = store.countryState("KR");
-        assertEquals(2, state.accepted());
-        assertEquals(2, state.skipped());
-        assertEquals(4, store.acceptedTotal());
-        assertEquals(4, store.snapshot().series().size());
+        assertEquals(new PopularCatalogStore.CountryState("KR", 2, 30, 2, 2, 1, 1, 0, 1), state);
+        assertEquals(2, state.counted());
+        assertEquals(3, store.acceptedTotal());
+        assertEquals(3, store.snapshot().series().size());
+    }
+
+    @Test void countryWhoseTopSeriesAreAllListedNeedsOnlyTheListing() throws Exception {
+        var source = new Source(Map.of("KR", List.of(List.of(2L, 1L, 4L))));
+        assertEquals("COMPLETE", run(source, List.of("KR"), 2, 100));
+        assertEquals(List.of("KR#1"), source.requests);
+        assertEquals(2, store.countryState("KR").listed());
+        assertEquals(0, store.countryState("KR").accepted());
     }
 
     @Test void scopeRejectionsDoNotCountTowardTheTarget() throws Exception {
@@ -93,9 +101,11 @@ class PopularCountryTest {
     @Test void seriesOfSeveralCountriesIsImportedOnce() throws Exception {
         var source = new Source(Map.of("KR", List.of(List.of(11L)), "JP", List.of(List.of(11L, 12L))));
         assertEquals("COMPLETE", run(source, List.of("KR", "JP"), 1, 100));
-        assertEquals(List.of("KR#1", "tv11", "JP#1", "tv12"), source.requests);
-        assertEquals(1, store.countryState("JP").skipped());
-        assertEquals(4, store.snapshot().series().size());
+        // 11 is Korean and Japanese: imported once, and it is Japan's top series too.
+        assertEquals(List.of("KR#1", "tv11", "JP#1"), source.requests);
+        assertEquals(1, store.countryState("JP").listed());
+        assertEquals(0, store.countryState("JP").accepted());
+        assertEquals(3, store.snapshot().series().size());
     }
 
     @Test void pageLimitStopsAnEndlessList() throws Exception {

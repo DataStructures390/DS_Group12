@@ -7,12 +7,12 @@ import java.util.List;
 
 /**
  * Adds the most popular live-action series of chosen production countries (Issue #45). Each country
- * collects series until `target` pass the existing scope check; series already in the catalog are
- * skipped without a request. Sequential, resumable and bounded like the global import: any TMDB
- * error stops the run with progress saved.
+ * takes its top `target` series that pass the existing scope check; series already in the catalog
+ * count toward that number without a request, so only the missing ones are imported. Sequential,
+ * resumable and bounded like the global import: any TMDB error stops the run with progress saved.
  */
 public final class PopularCountryImporter {
-    /** Agreed in Issue #45: 200 accepted series per country. */
+    /** Agreed in Issue #45: each country's top 200 live-action series, already listed ones included. */
     public static final int TARGET_PER_COUNTRY = 200;
     /** Our own bound on listing pages per country (20 series per TMDB page). */
     public static final int MAX_PAGES = 30;
@@ -37,8 +37,11 @@ public final class PopularCountryImporter {
             while (true) {
                 store.requireFresh();
                 var state = store.countryState(country);
-                if (state.accepted() >= state.target()) break;
+                if (state.counted() >= state.target()) break;
                 var pending = store.pendingCountry(country);
+                // Marking already listed series may have met the target without any request.
+                state = store.countryState(country);
+                if (state.counted() >= state.target()) break;
                 if (pending.isEmpty() && state.exhausted()) { shortfall = true; break; }
                 if (used >= requestBudget) return "REQUEST_BUDGET";
                 pause.beforeRequest();
@@ -48,8 +51,8 @@ public final class PopularCountryImporter {
                     long id = pending.getAsLong();
                     store.finishCountry(country, id, source.basic(id));
                     var updated = store.countryState(country);
-                    output.printf("COUNTRY_PROGRESS: %s %d/%d accepted; %d rejected; %d already listed%n",
-                        country, updated.accepted(), updated.target(), updated.rejected(), updated.skipped());
+                    output.printf("COUNTRY_PROGRESS: %s %d/%d (%d new, %d already listed); %d rejected%n", country,
+                        updated.counted(), updated.target(), updated.accepted(), updated.listed(), updated.rejected() + updated.skipped());
                 } else store.addCountryPage(country, source.discover(country, state.nextPage()));
             }
         }

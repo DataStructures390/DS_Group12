@@ -55,7 +55,8 @@ public final class PopularCatalogImportCommand {
         var counts = new StringBuilder();
         for (String country : countries) {
             var state = store.countryState(country);
-            counts.append("; ").append(country).append('=').append(state.accepted());
+            counts.append("; ").append(country).append('=').append(state.counted())
+                .append(" (new ").append(state.accepted()).append(')');
         }
         System.out.printf("COUNTRY_IMPORT: %s%s; catalog=%d; requests=%d; expires=%s%n", result, counts,
             store.acceptedTotal(), store.state().requests(), store.state().expiresAt());

@@ -154,10 +154,15 @@ public final class PopularCatalogStore {
 
     // ---- Country lists (Issue #45): popular series of one production country, beside the global list ----
 
-    /** accepted: series imported for this country; skipped: candidates already in the catalog. */
+    /**
+     * accepted: series newly imported for this country; listed: live-action series of this country that
+     * were already in the catalog; rejected: failed the scope check here; skipped: already rejected
+     * elsewhere. The target is the country's top series that pass the scope check, so listed ones count.
+     */
     public record CountryState(String country, int target, int maxPages, int nextPage, int totalPages,
-                               int accepted, int rejected, int skipped) {
+                               int accepted, int listed, int rejected, int skipped) {
         public boolean exhausted() { return nextPage > totalPages; }
+        public int counted() { return accepted + listed; }
     }
 
     private static boolean table(Connection c, String name) throws SQLException {
@@ -185,7 +190,7 @@ public final class PopularCatalogStore {
             try {
                 try (var s = c.createStatement()) {
                     s.execute("CREATE TABLE IF NOT EXISTS tmdb_country_state (country TEXT PRIMARY KEY CHECK(length(country)=2), target INTEGER NOT NULL, max_pages INTEGER NOT NULL, next_page INTEGER NOT NULL, total_pages INTEGER NOT NULL)");
-                    s.execute("CREATE TABLE IF NOT EXISTS tmdb_country_candidate (country TEXT NOT NULL REFERENCES tmdb_country_state(country), id INTEGER NOT NULL CHECK(id>0), ordinal INTEGER NOT NULL, status TEXT NOT NULL CHECK(status IN ('PENDING','ACCEPTED','REJECTED','SKIPPED')), PRIMARY KEY(country,id), UNIQUE(country,ordinal))");
+                    s.execute("CREATE TABLE IF NOT EXISTS tmdb_country_candidate (country TEXT NOT NULL REFERENCES tmdb_country_state(country), id INTEGER NOT NULL CHECK(id>0), ordinal INTEGER NOT NULL, status TEXT NOT NULL CHECK(status IN ('PENDING','ACCEPTED','LISTED','REJECTED','SKIPPED')), PRIMARY KEY(country,id), UNIQUE(country,ordinal))");
                 }
                 try (var s = c.prepareStatement("INSERT INTO tmdb_country_state VALUES(?,?,?,1,?) ON CONFLICT(country) DO NOTHING")) {
                     s.setString(1, country); s.setInt(2, target); s.setInt(3, maxPages); s.setInt(4, maxPages); s.executeUpdate();
@@ -207,6 +212,7 @@ public final class PopularCatalogStore {
         try (var c = repository.open(); var s = c.prepareStatement("""
                 SELECT st.target, st.max_pages, st.next_page, st.total_pages,
                   (SELECT COUNT(*) FROM tmdb_country_candidate k WHERE k.country=st.country AND k.status='ACCEPTED'),
+                  (SELECT COUNT(*) FROM tmdb_country_candidate k WHERE k.country=st.country AND k.status='LISTED'),
                   (SELECT COUNT(*) FROM tmdb_country_candidate k WHERE k.country=st.country AND k.status='REJECTED'),
                   (SELECT COUNT(*) FROM tmdb_country_candidate k WHERE k.country=st.country AND k.status='SKIPPED')
                 FROM tmdb_country_state st WHERE st.country=?""")) {
@@ -214,7 +220,7 @@ public final class PopularCatalogStore {
             try (var rs = s.executeQuery()) {
                 if (!rs.next()) throw new SQLException("Country not started");
                 return new CountryState(country, rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4),
-                    rs.getInt(5), rs.getInt(6), rs.getInt(7));
+                    rs.getInt(5), rs.getInt(6), rs.getInt(7), rs.getInt(8));
             }
         }
     }
@@ -243,28 +249,50 @@ public final class PopularCatalogStore {
     }
 
     /**
-     * Next candidate still to examine. Series already examined anywhere (the global list or another
-     * country) are marked SKIPPED first, so they cost no request and do not count toward the target.
+     * Next candidate that needs a request, in popularity order. On the way, series already in the
+     * catalog are marked LISTED (they count toward the target) and series already rejected elsewhere
+     * are marked SKIPPED (they do not); neither costs a request. Stops as soon as the target is met,
+     * so a country never takes more than its top `target` live-action series.
      */
     public OptionalLong pendingCountry(String country) throws SQLException {
-        checkCountry(country);
+        int target = countryState(country).target();
         try (var c = repository.open()) {
             c.setAutoCommit(false);
             try {
-                try (var s = c.prepareStatement("""
-                        UPDATE tmdb_country_candidate SET status='SKIPPED' WHERE country=? AND status='PENDING'
-                          AND (id IN (SELECT id FROM tmdb_candidate WHERE status<>'PENDING')
-                            OR id IN (SELECT id FROM tmdb_country_candidate WHERE country<>? AND status IN ('ACCEPTED','REJECTED')))""")) {
-                    s.setString(1, country); s.setString(2, country); s.executeUpdate();
+                while (true) {
+                    int counted;
+                    try (var s = c.prepareStatement("SELECT COUNT(*) FROM tmdb_country_candidate WHERE country=? AND status IN ('ACCEPTED','LISTED')")) {
+                        s.setString(1, country);
+                        try (var rs = s.executeQuery()) { rs.next(); counted = rs.getInt(1); }
+                    }
+                    if (counted >= target) { c.commit(); return OptionalLong.empty(); }
+                    long id;
+                    try (var s = c.prepareStatement("SELECT id FROM tmdb_country_candidate WHERE country=? AND status='PENDING' ORDER BY ordinal LIMIT 1")) {
+                        s.setString(1, country);
+                        try (var rs = s.executeQuery()) {
+                            if (!rs.next()) { c.commit(); return OptionalLong.empty(); }
+                            id = rs.getLong(1);
+                        }
+                    }
+                    String known = knownStatus(c, country, id);
+                    if (known == null) { c.commit(); return OptionalLong.of(id); }
+                    try (var s = c.prepareStatement("UPDATE tmdb_country_candidate SET status=? WHERE country=? AND id=?")) {
+                        s.setString(1, known); s.setString(2, country); s.setLong(3, id); s.executeUpdate();
+                    }
                 }
-                OptionalLong next;
-                try (var s = c.prepareStatement("SELECT id FROM tmdb_country_candidate WHERE country=? AND status='PENDING' ORDER BY ordinal LIMIT 1")) {
-                    s.setString(1, country);
-                    try (var rs = s.executeQuery()) { next = rs.next() ? OptionalLong.of(rs.getLong(1)) : OptionalLong.empty(); }
-                }
-                c.commit();
-                return next;
             } catch (SQLException | RuntimeException e) { c.rollback(); throw e; }
+        }
+    }
+
+    /** LISTED when already imported, SKIPPED when already rejected elsewhere, null when still unknown. */
+    private static String knownStatus(Connection c, String country, long id) throws SQLException {
+        try (var s = c.prepareStatement("""
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM tmdb_basic WHERE series_id=?) THEN 'LISTED'
+                  WHEN EXISTS (SELECT 1 FROM tmdb_candidate WHERE id=? AND status='REJECTED')
+                    OR EXISTS (SELECT 1 FROM tmdb_country_candidate WHERE id=? AND country<>? AND status='REJECTED') THEN 'SKIPPED'
+                END""")) {
+            s.setLong(1, id); s.setLong(2, id); s.setLong(3, id); s.setString(4, country);
+            try (var rs = s.executeQuery()) { return rs.next() ? rs.getString(1) : null; }
         }
     }
 
@@ -280,7 +308,7 @@ public final class PopularCatalogStore {
                     }
                 }
                 if (basic.isPresent()) {
-                    if (state.accepted() >= state.target()) throw new SQLException("Country target reached");
+                    if (state.counted() >= state.target()) throw new SQLException("Country target reached");
                     saveBasic(c, id, basic.get());
                 }
                 try (var s = c.prepareStatement("UPDATE tmdb_country_candidate SET status=? WHERE country=? AND id=?")) {
