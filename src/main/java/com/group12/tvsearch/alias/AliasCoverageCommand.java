@@ -66,6 +66,11 @@ public final class AliasCoverageCommand {
         text.append("\n中文原文劇名只算進製作國家／地區對應的語言。「任一中文」代表至少有一種中文名稱，"
             + "不代表輸入台灣譯名就找得到。\n\n只有簡中名稱、沒有台灣或香港名稱的影集（含人工查核）：")
             .append(c.simplifiedOnlyCount()).append(" 部。這是簡繁轉換可能有幫助的上限；兩岸譯名不同時轉換也找不到。");
+        if (c.segments().size() > 1) {
+            text.append("\n\n## 分段（全球熱門與各國補抓，含人工查核）\n\n| 清單 | 部數 | 有台灣名稱 | 任一中文 |\n| --- | --- | --- | --- |");
+            c.segments().forEach((name, n) -> text.append("%n| %s | %d | %s | %s |".formatted(
+                "GLOBAL".equals(name) ? "全球熱門" : name + " 補抓", n[0], share(n[1], n[0]), share(n[2], n[0]))));
+        }
         text.append("\n\n## 補缺漏（算涵蓋率改善，不算一致率）\n\n本機清單內 ")
             .append(c.gapFillSeriesCount()).append(" 部。因為補缺漏才有名稱的影集：");
         text.append(String.join("、", AliasCoverage.TAGS.stream().filter(tag -> c.gapFilled(tag) > 0)

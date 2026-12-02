@@ -61,16 +61,18 @@ public final class PopularTranslationStore {
     void requireFresh() throws SQLException { catalog.requireFresh(); }
     void recordRequest() throws SQLException { catalog.recordRequest(); }
 
-    /** Series without saved titles, in popularity order; earlier failures are offered again. */
+    /**
+     * Series without saved titles, in catalog order (global list first, then country lists); earlier
+     * failures are offered again.
+     */
     public List<Long> pending() throws SQLException {
-        try (var c = catalog.repository.open(); var s = c.prepareStatement("""
-                SELECT b.series_id FROM tmdb_basic b JOIN tmdb_candidate k ON k.id=b.series_id
-                LEFT JOIN tmdb_title_progress p ON p.series_id=b.series_id
-                WHERE p.status IS NULL OR p.status<>'DONE' ORDER BY k.ordinal"""); var rs = s.executeQuery()) {
-            List<Long> ids = new ArrayList<>();
-            while (rs.next()) ids.add(rs.getLong(1));
-            return List.copyOf(ids);
+        Set<Long> done = new HashSet<>();
+        try (var c = catalog.repository.open();
+             var s = c.prepareStatement("SELECT series_id FROM tmdb_title_progress WHERE status='DONE'");
+             var rs = s.executeQuery()) {
+            while (rs.next()) done.add(rs.getLong(1));
         }
+        return catalog.entries().stream().map(PopularCatalogStore.Entry::id).filter(id -> !done.contains(id)).toList();
     }
 
     public Progress progress() throws SQLException {

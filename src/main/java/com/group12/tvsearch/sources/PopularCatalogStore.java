@@ -111,33 +111,9 @@ public final class PopularCatalogStore {
                     }
                 }
                 if (basic.isPresent()) {
-                    if (scalar(c, "SELECT COUNT(*) FROM tmdb_basic") >= state().target()) throw new SQLException("Catalog target reached");
-                    var b = basic.get();
-                    var series = b.series();
-                    if (series.id() != id || !("tmdb:tv:" + id).equals(series.externalId())
-                            || series.originalTitle() == null || series.originalTitle().isBlank()
-                            || series.originCountry() == null || !series.originCountry().matches("(?:[A-Z]{2}(?:,[A-Z]{2})*)?")
-                            || b.displayTitle() == null || b.displayTitle().isBlank()
-                            || b.originalLanguage() == null || !b.originalLanguage().matches("[a-z]{2,3}")
-                            || b.firstAirDate() == null)
-                        throw new IllegalArgumentException("Invalid basic TV identity");
-                    if (!b.firstAirDate().isEmpty()) LocalDate.parse(b.firstAirDate());
-                    String source = "https://www.themoviedb.org/tv/" + id;
-                    String evidence = "TMDB TV details; " + source + "; checked " + clock.instant();
-                    repository.saveSeries(c, series, true);
-                    repository.saveAlias(c, new SeriesAlias(id, b.originalLanguage(), series.originalTitle(), true), evidence);
-                    repository.saveAlias(c, new SeriesAlias(id, "en", b.displayTitle(), true), evidence);
-                    String note = "TMDB 影集基本資料快取；原名：" + series.originalTitle()
-                        + "；製作國家／地區：" + (series.originCountry().isBlank() ? "未提供" : series.originCountry())
-                        + "；首播日期：" + (b.firstAirDate().isBlank() ? "未提供" : b.firstAirDate())
-                        + "。非影評或即時網頁結果。";
-                    repository.saveDocument(c, new MetadataDocument("tmdb-tv-" + id, id, source, b.displayTitle(),
-                        note, ResultCategory.SERIES_INFORMATION, evidence,
-                        "TMDB API cache; account-approved use required; expire within six calendar months"));
-                    try (var s = c.prepareStatement("INSERT INTO tmdb_basic VALUES(?,?,?,?,?)")) {
-                        s.setLong(1, id); s.setString(2, b.displayTitle()); s.setString(3, b.originalLanguage());
-                        s.setString(4, b.firstAirDate()); s.setString(5, clock.instant().toString()); s.executeUpdate();
-                    }
+                    if (scalar(c, "SELECT COUNT(*) FROM tmdb_candidate WHERE status='ACCEPTED'") >= state().target())
+                        throw new SQLException("Catalog target reached");
+                    saveBasic(c, id, basic.get());
                 }
                 try (var s = c.prepareStatement("UPDATE tmdb_candidate SET status=? WHERE id=?")) {
                     s.setString(1, basic.isPresent() ? "ACCEPTED" : "REJECTED"); s.setLong(2, id); s.executeUpdate();
@@ -147,24 +123,212 @@ public final class PopularCatalogStore {
         }
     }
 
-    public record Entry(long id, String displayTitle, String originalLanguage) {}
+    /** Identity checks, series, aliases, information result and basic fields, inside the caller's transaction. */
+    private void saveBasic(Connection c, long id, TmdbCatalogSource.Basic b) throws SQLException {
+        var series = b.series();
+        if (series.id() != id || !("tmdb:tv:" + id).equals(series.externalId())
+                || series.originalTitle() == null || series.originalTitle().isBlank()
+                || series.originCountry() == null || !series.originCountry().matches("(?:[A-Z]{2}(?:,[A-Z]{2})*)?")
+                || b.displayTitle() == null || b.displayTitle().isBlank()
+                || b.originalLanguage() == null || !b.originalLanguage().matches("[a-z]{2,3}")
+                || b.firstAirDate() == null)
+            throw new IllegalArgumentException("Invalid basic TV identity");
+        if (!b.firstAirDate().isEmpty()) LocalDate.parse(b.firstAirDate());
+        String source = "https://www.themoviedb.org/tv/" + id;
+        String evidence = "TMDB TV details; " + source + "; checked " + clock.instant();
+        repository.saveSeries(c, series, true);
+        repository.saveAlias(c, new SeriesAlias(id, b.originalLanguage(), series.originalTitle(), true), evidence);
+        repository.saveAlias(c, new SeriesAlias(id, "en", b.displayTitle(), true), evidence);
+        String note = "TMDB 影集基本資料快取；原名：" + series.originalTitle()
+            + "；製作國家／地區：" + (series.originCountry().isBlank() ? "未提供" : series.originCountry())
+            + "；首播日期：" + (b.firstAirDate().isBlank() ? "未提供" : b.firstAirDate())
+            + "。非影評或即時網頁結果。";
+        repository.saveDocument(c, new MetadataDocument("tmdb-tv-" + id, id, source, b.displayTitle(),
+            note, ResultCategory.SERIES_INFORMATION, evidence,
+            "TMDB API cache; account-approved use required; expire within six calendar months"));
+        try (var s = c.prepareStatement("INSERT INTO tmdb_basic VALUES(?,?,?,?,?)")) {
+            s.setLong(1, id); s.setString(2, b.displayTitle()); s.setString(3, b.originalLanguage());
+            s.setString(4, b.firstAirDate()); s.setString(5, clock.instant().toString()); s.executeUpdate();
+        }
+    }
 
-    /** Imported series, most popular first. */
+    // ---- Country lists (Issue #45): popular series of one production country, beside the global list ----
+
+    /** accepted: series imported for this country; skipped: candidates already in the catalog. */
+    public record CountryState(String country, int target, int maxPages, int nextPage, int totalPages,
+                               int accepted, int rejected, int skipped) {
+        public boolean exhausted() { return nextPage > totalPages; }
+    }
+
+    private static boolean table(Connection c, String name) throws SQLException {
+        try (var s = c.prepareStatement("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")) {
+            s.setString(1, name);
+            try (var rs = s.executeQuery()) { return rs.next(); }
+        }
+    }
+
+    private static void checkCountry(String country) {
+        if (country == null || !country.matches("[A-Z]{2}")) throw new IllegalArgumentException("Country must look like KR");
+    }
+
+    /**
+     * Adds the country tables on first use and records this country's target. The global list, its
+     * progress and the six-month limit are unchanged. A target cannot change once recorded.
+     */
+    public void startCountry(String country, int target, int maxPages) throws SQLException {
+        checkCountry(country);
+        if (target < 1 || target > 500 || maxPages < 1 || maxPages > 500)
+            throw new IllegalArgumentException("Country target and page limit must be 1..500");
+        requireFresh();
+        try (var c = repository.open()) {
+            c.setAutoCommit(false);
+            try {
+                try (var s = c.createStatement()) {
+                    s.execute("CREATE TABLE IF NOT EXISTS tmdb_country_state (country TEXT PRIMARY KEY CHECK(length(country)=2), target INTEGER NOT NULL, max_pages INTEGER NOT NULL, next_page INTEGER NOT NULL, total_pages INTEGER NOT NULL)");
+                    s.execute("CREATE TABLE IF NOT EXISTS tmdb_country_candidate (country TEXT NOT NULL REFERENCES tmdb_country_state(country), id INTEGER NOT NULL CHECK(id>0), ordinal INTEGER NOT NULL, status TEXT NOT NULL CHECK(status IN ('PENDING','ACCEPTED','REJECTED','SKIPPED')), PRIMARY KEY(country,id), UNIQUE(country,ordinal))");
+                }
+                try (var s = c.prepareStatement("INSERT INTO tmdb_country_state VALUES(?,?,?,1,?) ON CONFLICT(country) DO NOTHING")) {
+                    s.setString(1, country); s.setInt(2, target); s.setInt(3, maxPages); s.setInt(4, maxPages); s.executeUpdate();
+                }
+                try (var s = c.prepareStatement("SELECT target,max_pages FROM tmdb_country_state WHERE country=?")) {
+                    s.setString(1, country);
+                    try (var rs = s.executeQuery()) {
+                        if (!rs.next() || rs.getInt(1) != target || rs.getInt(2) != maxPages)
+                            throw new SQLException("Changed country target; use a new database to change it");
+                    }
+                }
+                c.commit();
+            } catch (SQLException | RuntimeException e) { c.rollback(); throw e; }
+        }
+    }
+
+    public CountryState countryState(String country) throws SQLException {
+        checkCountry(country);
+        try (var c = repository.open(); var s = c.prepareStatement("""
+                SELECT st.target, st.max_pages, st.next_page, st.total_pages,
+                  (SELECT COUNT(*) FROM tmdb_country_candidate k WHERE k.country=st.country AND k.status='ACCEPTED'),
+                  (SELECT COUNT(*) FROM tmdb_country_candidate k WHERE k.country=st.country AND k.status='REJECTED'),
+                  (SELECT COUNT(*) FROM tmdb_country_candidate k WHERE k.country=st.country AND k.status='SKIPPED')
+                FROM tmdb_country_state st WHERE st.country=?""")) {
+            s.setString(1, country);
+            try (var rs = s.executeQuery()) {
+                if (!rs.next()) throw new SQLException("Country not started");
+                return new CountryState(country, rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4),
+                    rs.getInt(5), rs.getInt(6), rs.getInt(7));
+            }
+        }
+    }
+
+    public void addCountryPage(String country, TmdbCatalogSource.Page page) throws SQLException {
+        var state = countryState(country);
+        if (page.page() != state.nextPage() || page.totalPages() < 0 || page.ids().size() > 100)
+            throw new IllegalArgumentException("Invalid country page");
+        try (var c = repository.open()) {
+            c.setAutoCommit(false);
+            try {
+                try (var s = c.prepareStatement("INSERT INTO tmdb_country_candidate VALUES(?,?,?,'PENDING') ON CONFLICT DO NOTHING")) {
+                    int position = (page.page() - 1) * 100;
+                    for (long id : page.ids()) {
+                        if (id <= 0) throw new IllegalArgumentException("Invalid TV ID");
+                        s.setString(1, country); s.setLong(2, id); s.setInt(3, ++position); s.executeUpdate();
+                    }
+                }
+                try (var s = c.prepareStatement("UPDATE tmdb_country_state SET next_page=?,total_pages=? WHERE country=?")) {
+                    s.setInt(1, page.page() + 1); s.setInt(2, Math.min(state.maxPages(), page.totalPages()));
+                    s.setString(3, country); s.executeUpdate();
+                }
+                c.commit();
+            } catch (SQLException | RuntimeException e) { c.rollback(); throw e; }
+        }
+    }
+
+    /**
+     * Next candidate still to examine. Series already examined anywhere (the global list or another
+     * country) are marked SKIPPED first, so they cost no request and do not count toward the target.
+     */
+    public OptionalLong pendingCountry(String country) throws SQLException {
+        checkCountry(country);
+        try (var c = repository.open()) {
+            c.setAutoCommit(false);
+            try {
+                try (var s = c.prepareStatement("""
+                        UPDATE tmdb_country_candidate SET status='SKIPPED' WHERE country=? AND status='PENDING'
+                          AND (id IN (SELECT id FROM tmdb_candidate WHERE status<>'PENDING')
+                            OR id IN (SELECT id FROM tmdb_country_candidate WHERE country<>? AND status IN ('ACCEPTED','REJECTED')))""")) {
+                    s.setString(1, country); s.setString(2, country); s.executeUpdate();
+                }
+                OptionalLong next;
+                try (var s = c.prepareStatement("SELECT id FROM tmdb_country_candidate WHERE country=? AND status='PENDING' ORDER BY ordinal LIMIT 1")) {
+                    s.setString(1, country);
+                    try (var rs = s.executeQuery()) { next = rs.next() ? OptionalLong.of(rs.getLong(1)) : OptionalLong.empty(); }
+                }
+                c.commit();
+                return next;
+            } catch (SQLException | RuntimeException e) { c.rollback(); throw e; }
+        }
+    }
+
+    public void finishCountry(String country, long id, Optional<TmdbCatalogSource.Basic> basic) throws SQLException {
+        var state = countryState(country);
+        try (var c = repository.open()) {
+            c.setAutoCommit(false);
+            try {
+                try (var s = c.prepareStatement("SELECT status FROM tmdb_country_candidate WHERE country=? AND id=?")) {
+                    s.setString(1, country); s.setLong(2, id);
+                    try (var rs = s.executeQuery()) {
+                        if (!rs.next() || !"PENDING".equals(rs.getString(1))) throw new SQLException("Candidate is not pending");
+                    }
+                }
+                if (basic.isPresent()) {
+                    if (state.accepted() >= state.target()) throw new SQLException("Country target reached");
+                    saveBasic(c, id, basic.get());
+                }
+                try (var s = c.prepareStatement("UPDATE tmdb_country_candidate SET status=? WHERE country=? AND id=?")) {
+                    s.setString(1, basic.isPresent() ? "ACCEPTED" : "REJECTED"); s.setString(2, country); s.setLong(3, id);
+                    s.executeUpdate();
+                }
+                c.commit();
+            } catch (SQLException | RuntimeException e) { c.rollback(); throw e; }
+        }
+    }
+
+    /** Series accepted from both the global list and the country lists. */
+    public int acceptedTotal() throws SQLException {
+        try (var c = repository.open()) {
+            int countries = table(c, "tmdb_country_candidate")
+                ? scalar(c, "SELECT COUNT(*) FROM tmdb_country_candidate WHERE status='ACCEPTED'") : 0;
+            return state().accepted() + countries;
+        }
+    }
+
+    /** segment: GLOBAL for the global popular list, otherwise the production country it was added for. */
+    public record Entry(long id, String displayTitle, String originalLanguage, String segment) {
+        public static final String GLOBAL = "GLOBAL";
+    }
+
+    /** Imported series: the global list most popular first, then each country list in the order it was added. */
     public List<Entry> entries() throws SQLException {
         requireFresh();
-        try (var c = repository.open(); var s = c.prepareStatement("""
-                SELECT b.series_id, b.display_title, b.original_language FROM tmdb_basic b
-                JOIN tmdb_candidate k ON k.id=b.series_id ORDER BY k.ordinal"""); var rs = s.executeQuery()) {
-            List<Entry> entries = new ArrayList<>();
-            while (rs.next()) entries.add(new Entry(rs.getLong(1), rs.getString(2), rs.getString(3)));
-            return List.copyOf(entries);
+        try (var c = repository.open()) {
+            String sql = "SELECT b.series_id, b.display_title, b.original_language, 'GLOBAL', 0, 0, k.ordinal "
+                + "FROM tmdb_basic b JOIN tmdb_candidate k ON k.id=b.series_id";
+            if (table(c, "tmdb_country_candidate"))
+                sql += " UNION ALL SELECT b.series_id, b.display_title, b.original_language, k.country, 1, st.rowid, k.ordinal "
+                    + "FROM tmdb_basic b JOIN tmdb_country_candidate k ON k.id=b.series_id AND k.status='ACCEPTED' "
+                    + "JOIN tmdb_country_state st ON st.country=k.country";
+            try (var s = c.prepareStatement(sql + " ORDER BY 5, 6, 7"); var rs = s.executeQuery()) {
+                List<Entry> entries = new ArrayList<>();
+                while (rs.next()) entries.add(new Entry(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)));
+                return List.copyOf(entries);
+            }
         }
     }
 
     public SqliteMetadataRepository.IndexSnapshot snapshot() throws SQLException {
         requireFresh();
         var snapshot = repository.loadIndexSnapshot();
-        if (snapshot.series().size() != state().accepted() || snapshot.documents().size() != state().accepted())
+        int accepted = acceptedTotal();
+        if (snapshot.series().size() != accepted || snapshot.documents().size() != accepted)
             throw new SQLException("Catalog consistency check failed");
         return snapshot;
     }

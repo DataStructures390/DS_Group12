@@ -58,6 +58,8 @@ public final class AliasCoverage {
     private int titled;
     private final int[] anyChinese = new int[3];
     private int simplifiedOnly;
+    /** segment -> {series, with a zh-TW name, with any Chinese name}, at the level that includes checked aliases. */
+    private final Map<String, int[]> segments = new java.util.LinkedHashMap<>();
     private final Map<String, Integer> gapFilled = new HashMap<>();
     private int benchmarkSeries;
     private int gapFillSeries;
@@ -112,6 +114,10 @@ public final class AliasCoverage {
                 names.put(tag, all);
             }
             for (int i = 0; i < 3; i++) if (chinese[i]) anyChinese[i]++;
+            int[] segment = segments.computeIfAbsent(entry.segment(), key -> new int[3]);
+            segment[0]++;
+            if (named.get("zh-TW")) segment[1]++;
+            if (chinese[2]) segment[2]++;
             if (named.get("zh-CN") && !named.get("zh-TW") && !named.get("zh-HK")) simplifiedOnly++;
             series.add(new SeriesNames(entry.id(), entry.displayTitle(), names, imported.contains(entry.id())));
             // Names added where TMDB had none cannot show whether TMDB is right (decided 2026-12-02).
@@ -200,6 +206,12 @@ public final class AliasCoverage {
     public Coverage anyChinese() { return new Coverage(anyChinese[0], anyChinese[1], anyChinese[2]); }
     /** Series whose only Chinese names are zh-CN, counting checked aliases: the case script conversion could help. */
     public int simplifiedOnlyCount() { return simplifiedOnly; }
+    /** Global list first, then countries in the order they were added: {series, zh-TW, any Chinese}. */
+    public Map<String, int[]> segments() {
+        var copy = new java.util.LinkedHashMap<String, int[]>();
+        segments.forEach((key, value) -> copy.put(key, value.clone()));
+        return copy;
+    }
     public int benchmarkSeriesCount() { return benchmarkSeries; }
     public int gapFillSeriesCount() { return gapFillSeries; }
     /** Series that have a name in this language only because of a gap-filling alias. */
