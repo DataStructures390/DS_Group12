@@ -127,6 +127,19 @@ class AliasCoverageTest {
         assertFalse(marked.contains(1396L)); // Breaking Bad is part of the benchmark
     }
 
+    @Test void anyChineseNameAndSimplifiedOnlyAreCounted() throws Exception {
+        titles.save(1, List.of(t("zh", "CN", "假一简")), List.of());
+        titles.save(2, List.of(t("zh", "HK", "假二港"), t("zh", "CN", "假二简")), List.of());
+        titles.save(5, List.of(t("ja", "JP", "フェイク")), List.of());
+        var c = new AliasCoverage(catalog, aliases("5|zh-Hant|假五"));
+        // 1 zh-CN only; 2 Hong Kong and simplified; 3 Taiwan original; 4 mainland original; 5 checked only.
+        assertEquals(new Coverage(2, 4, 5), c.anyChinese());
+        assertEquals(2, c.simplifiedOnlyCount()); // 1 and 4: no Taiwan or Hong Kong name
+        String summary = AliasCoverageCommand.summary(c);
+        assertTrue(summary.contains("| 任一中文（zh-TW／zh-HK／zh-CN） | 2（40.0%） | 4（80.0%） | 5（100.0%） | 0 |"), summary);
+        assertTrue(summary.contains("沒有台灣或香港名稱的影集（含人工查核）：2 部"), summary);
+    }
+
     @Test void alternativeTitlesAreNotTranslations() throws Exception {
         titles.save(1, List.of(), List.of(new TmdbAlternativeTitle("TW", "假別名", "")));
         assertEquals(new Coverage(0, 1, 1), new AliasCoverage(catalog, AliasCatalog.empty()).coverage("zh-TW"));

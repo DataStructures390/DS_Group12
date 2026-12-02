@@ -24,6 +24,8 @@ public final class AliasCoverage {
     /** TMDB tags measured, in report order; a tag without a region accepts every region. */
     public static final List<String> TAGS = List.of("zh-TW", "zh-HK", "zh-CN", "ja", "ko", "en");
     private static final String HONG_KONG = "zh-HK";
+    /** The Chinese tags; "any Chinese name" means at least one of them. */
+    public static final List<String> CHINESE = List.of("zh-TW", "zh-HK", "zh-CN");
     /** Checked language -> the TMDB tag it is compared with. */
     private static final Map<String, String> COMPARED = Map.of(
         "zh-Hant", "zh-TW", "zh-Hans", "zh-CN", "ja", "ja", "ko", "ko", "en", "en");
@@ -54,6 +56,8 @@ public final class AliasCoverage {
     private final Map<String, Set<Long>> shared = new TreeMap<>();
     private final List<Comparison> comparisons = new ArrayList<>();
     private int titled;
+    private final int[] anyChinese = new int[3];
+    private int simplifiedOnly;
     private final Map<String, Integer> gapFilled = new HashMap<>();
     private int benchmarkSeries;
     private int gapFillSeries;
@@ -84,15 +88,21 @@ public final class AliasCoverage {
             var aliases = checked.aliasesOf(entry.id());
             aliases.forEach(alias -> own(owners, alias.title(), entry.id()));
             Map<String, Set<String>> names = new HashMap<>();
+            boolean[] chinese = new boolean[3];
+            Map<String, Boolean> named = new HashMap<>();
             for (String tag : TAGS) {
                 var translated = translations(rows, tag);
                 var original = originals(entry, identity, tag);
                 var verified = new TreeSet<String>();
                 aliases.stream().filter(a -> tag.equals(COMPARED.get(a.language()))).forEach(a -> verified.add(a.title()));
                 int[] count = counts.get(tag);
-                if (!translated.isEmpty()) count[0]++;
-                if (!translated.isEmpty() || !original.isEmpty()) count[1]++;
-                if (!translated.isEmpty() || !original.isEmpty() || !verified.isEmpty()) count[2]++;
+                boolean[] level = {!translated.isEmpty(), !translated.isEmpty() || !original.isEmpty(),
+                    !translated.isEmpty() || !original.isEmpty() || !verified.isEmpty()};
+                for (int i = 0; i < 3; i++) {
+                    if (level[i]) count[i]++;
+                    if (level[i] && CHINESE.contains(tag)) chinese[i] = true;
+                }
+                named.put(tag, level[2]);
                 if (translated.isEmpty() && original.isEmpty() && !verified.isEmpty() && aliases.stream()
                         .filter(a -> tag.equals(COMPARED.get(a.language()))).allMatch(VerifiedAlias::gapFill))
                     gapFilled.merge(tag, 1, Integer::sum);
@@ -101,6 +111,8 @@ public final class AliasCoverage {
                 all.addAll(verified);
                 names.put(tag, all);
             }
+            for (int i = 0; i < 3; i++) if (chinese[i]) anyChinese[i]++;
+            if (named.get("zh-CN") && !named.get("zh-TW") && !named.get("zh-HK")) simplifiedOnly++;
             series.add(new SeriesNames(entry.id(), entry.displayTitle(), names, imported.contains(entry.id())));
             // Names added where TMDB had none cannot show whether TMDB is right (decided 2026-12-02).
             compare(entry, identity, rows, aliases.stream().filter(a -> !a.gapFill()).toList());
@@ -184,6 +196,10 @@ public final class AliasCoverage {
     public Map<String, Set<Long>> sharedNames() { return Map.copyOf(shared); }
     public List<Comparison> comparisons() { return List.copyOf(comparisons); }
     public int titledCount() { return titled; }
+    /** Series with at least one Chinese name (zh-TW, zh-HK or zh-CN), at the three levels of {@link Coverage}. */
+    public Coverage anyChinese() { return new Coverage(anyChinese[0], anyChinese[1], anyChinese[2]); }
+    /** Series whose only Chinese names are zh-CN, counting checked aliases: the case script conversion could help. */
+    public int simplifiedOnlyCount() { return simplifiedOnly; }
     public int benchmarkSeriesCount() { return benchmarkSeries; }
     public int gapFillSeriesCount() { return gapFillSeries; }
     /** Series that have a name in this language only because of a gap-filling alias. */
