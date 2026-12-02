@@ -20,7 +20,8 @@ public class SearchController {
     @GetMapping("/search")
     public SearchResponse search(@RequestParam(defaultValue = "") String q,
                                  @RequestParam(defaultValue = "10") int limit,
-                                 @RequestParam(required = false) ResultCategory category) {
-        return searchService.search(q, Math.max(1, Math.min(50, limit)), category);
+                                 @RequestParam(required = false) ResultCategory category,
+                                 @RequestParam(required = false) Long personId) {
+        return searchService.search(q, Math.max(1, Math.min(50, limit)), category, personId);
     }
 }

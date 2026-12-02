@@ -26,6 +26,14 @@ public class HttpTmdbClient implements TmdbClient, TmdbCatalogSource {
     private final Duration timeout;
     private final ObjectMapper mapper = new ObjectMapper();
     private final QueryProcessor processor = new QueryProcessor();
+    private java.util.function.IntConsumer requestObserver = ignored -> {};
+
+    /** Independent observer scope for one search; never mutates the shared client. */
+    public HttpTmdbClient withRequestObserver(java.util.function.IntConsumer observer) {
+        var scoped = new HttpTmdbClient(http, base, token, apiKey, timeout);
+        scoped.requestObserver = java.util.Objects.requireNonNull(observer);
+        return scoped;
+    }
 
     public HttpTmdbClient(String readAccessToken) {
         this(readAccessToken, "");
@@ -253,6 +261,7 @@ public class HttpTmdbClient implements TmdbClient, TmdbCatalogSource {
         if (!token.isEmpty()) builder.header("Authorization", "Bearer " + token);
         HttpRequest request = builder.GET().build();
         try {
+            requestObserver.accept(1);
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (response.statusCode() == 401 || response.statusCode() == 403)
                 throw failure(TmdbAccessException.Reason.AUTHENTICATION);

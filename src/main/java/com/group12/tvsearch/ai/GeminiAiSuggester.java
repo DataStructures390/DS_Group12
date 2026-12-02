@@ -31,14 +31,7 @@ public final class GeminiAiSuggester implements AiSuggester {
     static final int MAX_CANDIDATES = 3;
     static final int MAX_CANDIDATE_CHARS = 100;
     static final int MAX_BODY_CHARS = 200_000;
-    static final String PROMPT = """
-        你是影集搜尋引擎的查詢輔助。使用者想找「真人劇情影集或迷你劇」（不含電影、動畫、綜藝、實境節目），
-        但系統無法從查詢直接辨識出是哪一部。查詢可能是：影集的別名或譯名、錯字、演員或導演姓名、角色名稱、劇情描述或台詞。
-        請提出最多 3 個最相關的真人劇情影集正式名稱，優先使用該劇在原產地的正式劇名（華語劇用中文劇名）：
-        - 查詢是演員或導演時，列出他／她最知名的真人劇情影集；
-        - 查詢是角色、劇情或台詞時，列出最符合的影集。
-        規則：只能回傳 JSON；只寫劇名，不要加說明或網址；查詢與影集無關或無法判斷時回傳空陣列；不要編造不存在的作品。
-        使用者查詢（JSON 字串）：""";
+    static final String PROMPT = com.group12.tvsearch.fallback.AiSuggestions.PROMPT;
     private final ObjectMapper mapper = new ObjectMapper();
     private final QueryProcessor processor = new QueryProcessor();
     private final HttpClient http;

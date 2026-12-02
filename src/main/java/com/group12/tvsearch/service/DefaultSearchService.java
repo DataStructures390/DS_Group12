@@ -43,6 +43,7 @@ public class DefaultSearchService implements SearchService {
     private final SeriesRecognizer recognizer;
     private final KeywordExpander expander;
     private final int maxExtraQueries;
+    private com.group12.tvsearch.ai.FallbackIntegration integration;
     /** Results kept per confirmed AI candidate; the formal list keeps the requested limit. */
     static final int MAX_AI_CANDIDATE_RESULTS = 3;
 
@@ -81,7 +82,6 @@ public class DefaultSearchService implements SearchService {
         this(web, processor, merger, ranking, local, curated, popular, ai, recognizer, q -> List.of(), 1);
     }
 
-    @Autowired
     public DefaultSearchService(WebSearchClient web, QueryProcessor processor,
                                 ResultMerger merger, RankingAlgorithm ranking,
                                 LocalSearchProvider local, Optional<CuratedSearchProvider> curated,
@@ -103,6 +103,17 @@ public class DefaultSearchService implements SearchService {
         this.maxExtraQueries = maxExtraQueries;
     }
 
+    @Autowired
+    public DefaultSearchService(WebSearchClient web, QueryProcessor processor,
+            ResultMerger merger, RankingAlgorithm ranking, LocalSearchProvider local,
+            Optional<CuratedSearchProvider> curated, Optional<PopularSearchProvider> popular,
+            AiSuggester ai, SeriesRecognizer recognizer, KeywordExpander expander,
+            @Value("${search.web.max-extra-queries:1}") int maxExtraQueries,
+            com.group12.tvsearch.ai.FallbackIntegration integration) {
+        this(web,processor,merger,ranking,local,curated,popular,ai,recognizer,expander,maxExtraQueries);
+        this.integration=integration;
+    }
+
     @Override
     public SearchResponse search(String query, int limit) {
         return search(query, limit, null);
@@ -110,6 +121,7 @@ public class DefaultSearchService implements SearchService {
 
     @Override
     public SearchResponse search(String query, int limit, ResultCategory category) {
+        if(integration!=null) return integration.search(query,limit,category,null);
         String normalized = processor.normalize(query);
         if (normalized.isBlank()) {
             return new SearchResponse(query, "EMPTY_QUERY", "請輸入影集名稱。", List.of());
@@ -181,6 +193,10 @@ public class DefaultSearchService implements SearchService {
         return new SearchResponse(query, "NO_LIVE_SEARCH", "沒有符合的本地文件；" + web.emptyNotice()
                     + (expansionProblem == null ? "" : " " + expansionProblem),
                     List.of(), fallback.candidates(), fallback.notice());
+    }
+
+    @Override public SearchResponse search(String query,int limit,ResultCategory category,Long personId) {
+        return integration==null ? search(query,limit,category) : integration.search(query,limit,category,personId);
     }
 
     private record Fallback(List<AiCandidateResult> candidates, String notice) {

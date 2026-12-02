@@ -23,6 +23,9 @@ public final class TmdbPersonCreditsSource implements PersonCreditsSource {
     static final int MAX_QUERY_LENGTH = 300;
     private final HttpTmdbClient client;
     private final String language;
+    public TmdbPersonCreditsSource withRequestObserver(java.util.function.IntConsumer observer) {
+        return new TmdbPersonCreditsSource(client.withRequestObserver(observer), language);
+    }
 
     public TmdbPersonCreditsSource(HttpTmdbClient client) {
         this(client, "en-US");
@@ -82,6 +85,7 @@ public final class TmdbPersonCreditsSource implements PersonCreditsSource {
             if (!row.isObject()) throw malformed();
             long tvId = positiveId(row);
             String name = text(row, "name").strip();
+            if (name.isEmpty()) name = text(row, "original_name").strip();
             if (name.isEmpty()) continue;
             List<Integer> genres = new ArrayList<>();
             JsonNode genreIds = row.path("genre_ids");

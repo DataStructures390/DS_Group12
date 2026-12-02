@@ -1,0 +1,112 @@
+package com.group12.tvsearch.ai;
+import static org.junit.jupiter.api.Assertions.*;
+import com.group12.tvsearch.model.*;
+import com.group12.tvsearch.person.*;
+import com.group12.tvsearch.sources.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+class FallbackIntegrationTest {
+    @Test void allStagesShareSixLogicalSearchesAndOneAiCall() throws Exception {
+        var calls=new AtomicInteger(); var aiCalls=new AtomicInteger();
+        var source=new FixturePersonCreditsSource();
+        var integration=new FallbackIntegration((q,n) -> {
+            calls.incrementAndGet(); return pages(q).subList(0,1);
+        },new NoOpTmdbClient(),source,new ActorRecognizer(source,q -> false),new ActorSeriesFinder(source),
+            q -> { aiCalls.incrementAndGet(); return new AiSuggestionOutcome(List.of("Breaking Bad","Dark","Stranger Things"),null,true); },
+            q -> List.of("[假資料] alias"),Optional.empty(),Optional.empty(),null,"unused",0,256,1,2,6,3,45,5,10,60);
+        var response=integration.search("[假資料] unknown",10,null,null);
+        assertEquals("LIMIT_REACHED",response.status());
+        assertEquals(6,calls.get()); assertEquals(6,response.diagnostics().logicalSearches());
+        assertEquals(1,aiCalls.get()); assertEquals(1,response.diagnostics().aiRequests());
+    }
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path temporary;
+    @Test void providerBudgetFailurePreservesLocalResultsAndIsNotCached() throws Exception {
+        var calls=new AtomicInteger();
+        WebSearchClient web=new WebSearchClient() {
+            public List<SearchResult> search(String q,int n) { return List.of(); }
+            public WebSearchOutcome searchOutcome(String q,int n) {
+                calls.incrementAndGet(); return new WebSearchOutcome(List.of(),"網頁搜尋額度已用完",0,false);
+            }
+        };
+        var source=new FixturePersonCreditsSource();
+        var integration=new FallbackIntegration(web,new NoOpTmdbClient(),source,new ActorRecognizer(source,q -> false),
+            new ActorSeriesFinder(source),new NoOpAiSuggester(),q -> List.of(),Optional.empty(),
+            Optional.of(new CuratedSearchProvider(temporary.resolve("curated.sqlite").toString())),null,"unused",300,256,1,2,6,3,45,5,10,60);
+        var first=integration.search("Breaking Bad",10,null,null);
+        assertEquals("PROVIDER_ERROR",first.status()); assertEquals(5,first.results().size());
+        assertTrue(first.message().contains("網頁搜尋額度已用完"));
+        var second=integration.search("Breaking Bad",10,null,null);
+        assertFalse(second.diagnostics().snapshotHit()); assertEquals(2,calls.get());
+        assertEquals(0,second.diagnostics().aiRequests());
+    }
+    @Test void cacheHitDoesNotReusePreviousActualRequestCounters() throws Exception {
+        var calls=new AtomicInteger();
+        WebSearchClient web=new WebSearchClient() {
+            public List<SearchResult> search(String q,int n) { return List.of(); }
+            public WebSearchOutcome searchOutcome(String q,int n) {
+                calls.incrementAndGet(); return new WebSearchOutcome(pages("Breaking Bad"),null,1,false);
+            }
+        };
+        var integration=integration(web,new FixturePersonCreditsSource(),new NoOpAiSuggester());
+        assertEquals(1,integration.search("Breaking Bad",10,null,null).diagnostics().webRequests());
+        var warm=integration.search("breaking bad",1,ResultCategory.COMMUNITY_DISCUSSION,null);
+        assertTrue(warm.diagnostics().snapshotHit()); assertEquals(0,warm.diagnostics().webRequests());
+        assertEquals(1,calls.get()); assertTrue(warm.results().isEmpty());
+    }
+    private FallbackIntegration integration(WebSearchClient web,PersonCreditsSource people,AiSuggester ai) throws Exception {
+        return new FallbackIntegration(web,new NoOpTmdbClient(),people,new ActorRecognizer(people,q -> false),
+            new ActorSeriesFinder(people),ai,q -> List.of(),Optional.empty(),Optional.empty(),null,"unused",300,256,1,2,6,3,45,5,10,60);
+    }
+    private List<SearchResult> pages(String title) {
+        return java.util.stream.IntStream.range(0,3).mapToObj(i -> new SearchResult("https://review.example/"+title.hashCode()+"/"+i,
+            "[假資料] "+title,"[假資料] 真人影集評論","BRAVE",ResultCategory.SERIES_INFORMATION,100,100,80,0)).toList();
+    }
+    @Test void fruitDoesNotBlockAiAndSnapshotIsSharedAcrossCategories() throws Exception {
+        var aiCalls=new AtomicInteger(); var webCalls=new AtomicInteger();
+        AiSuggester ai=q -> { aiCalls.incrementAndGet(); return new AiSuggestionOutcome(List.of("Breaking Bad"),null,true); };
+        var integration=integration((q,n) -> { webCalls.incrementAndGet(); return pages(q.equals("breaking bad")?"Breaking Bad":"芒果水果"); },
+            new FixturePersonCreditsSource(),ai);
+        var first=integration.search("芒果",10,null,null);
+        assertEquals(1,aiCalls.get()); assertEquals(1,first.aiCandidates().size()); assertTrue(first.results().isEmpty());
+        assertTrue(first.trace().stream().anyMatch(t -> t.stage().name().equals("VERIFY")));
+        int before=webCalls.get();
+        var second=integration.search(" 芒果 ",1,ResultCategory.SERIES_INFORMATION,null);
+        assertTrue(second.diagnostics().snapshotHit()); assertEquals(0,second.diagnostics().webRequests());
+        assertEquals(before,webCalls.get()); assertEquals(1,aiCalls.get());
+        assertEquals(0,second.diagnostics().aiRequests());
+    }
+    @Test void actorUsesFullFilteredListAndSameNameRequiresSelection() throws Exception {
+        var fixture=new FixturePersonCreditsSource();
+        var integration=integration((q,n) -> pages(q),fixture,new NoOpAiSuggester());
+        var actor=integration.search("[假資料] 林雨晴",10,null,null);
+        assertEquals(4,actor.actor().series().size());
+        assertEquals("MAIN",actor.actor().series().get(0).role().name());
+        assertTrue(actor.actor().series().stream().noneMatch(s -> s.tmdbTvId()==900105 || s.tmdbTvId()==900106));
+        var choices=integration.search(FixturePersonCreditsSource.SAME_NAME,10,null,null);
+        assertEquals(2,choices.actor().candidates().size()); assertTrue(choices.actor().series().isEmpty());
+        var selected=integration.search(FixturePersonCreditsSource.SAME_NAME,10,null,FixturePersonCreditsSource.SAME_NAME_A);
+        assertEquals(900107,selected.actor().series().get(0).tmdbTvId());
+        assertEquals("INVALID_SELECTION",integration.search(FixturePersonCreditsSource.SAME_NAME,10,null,999L).status());
+        assertTrue(integration.search("[假資料] Movie Only Actor",10,null,null).actor().message().contains("沒有符合範圍"));
+    }
+    @Test void actorFailureIsExplicitAndNeverCallsAi() throws Exception {
+        var aiCalls=new AtomicInteger();
+        PersonCreditsSource failed=new PersonCreditsSource() {
+            public List<PersonCandidate> searchPerson(String q) { throw new TmdbAccessException(TmdbAccessException.Reason.NETWORK); }
+            public List<TvCredit> tvCredits(long id) { return List.of(); }
+        };
+        var integration=integration((q,n) -> List.of(),failed,q -> { aiCalls.incrementAndGet(); return new AiSuggestionOutcome(List.of(),null,true); });
+        var response=integration.search("[假資料] actor",10,null,null);
+        assertEquals("PROVIDER_ERROR",response.status()); assertTrue(response.message().contains("暫時無法查詢演員"));
+        assertEquals(0,aiCalls.get());
+    }
+    @Test void knownTitleNeverConsultsActorSource() throws Exception {
+        PersonCreditsSource denied=new PersonCreditsSource() {
+            public List<PersonCandidate> searchPerson(String q) { fail("known title must not search people"); return List.of(); }
+            public List<TvCredit> tvCredits(long id) { fail(); return List.of(); }
+        };
+        var response=integration((q,n) -> pages("Breaking Bad"),denied,new NoOpAiSuggester()).search("Breaking Bad",10,null,null);
+        assertFalse(response.results().isEmpty()); assertEquals(0,response.diagnostics().aiRequests());
+    }
+}

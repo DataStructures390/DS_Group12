@@ -29,8 +29,12 @@ public class WebSearchConfiguration {
             @Value("${search.web.provider:none}") String provider,
             @Value("${BRAVE_SEARCH_API_KEY:}") String braveKey,
             @Value("${search.web.brave.max-calls:30}") int maxCalls,
-            @Value("${search.web.brave.timeout-seconds:5}") int timeoutSeconds) {
-        return webSearchClient(provider, braveKey, maxCalls, Duration.ofSeconds(timeoutSeconds));
+            @Value("${search.web.brave.timeout-seconds:5}") int timeoutSeconds,
+            @Value("${search.web.cache-seconds:300}") int cacheSeconds,
+            @Value("${search.web.cache-capacity:256}") int capacity) {
+        var client = webSearchClient(provider, braveKey, maxCalls, Duration.ofSeconds(timeoutSeconds));
+        return client instanceof NoOpWebSearchClient ? client
+            : new CachedWebSearchClient(client, Duration.ofSeconds(cacheSeconds), capacity, Clock.systemUTC());
     }
 
     /** Offline providers only; kept for tests and callers without live settings. */

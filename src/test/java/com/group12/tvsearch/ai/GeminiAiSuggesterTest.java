@@ -130,11 +130,11 @@ class GeminiAiSuggesterTest {
     @Test void promptCoversPeopleAndPlotAndForbidsInventions() {
         // Actor-name queries such as 郁方 should yield that person's best-known series.
         String prompt = GeminiAiSuggester.PROMPT;
-        assertTrue(prompt.contains("演員或導演"));
+        assertTrue(prompt.contains("演員姓名"));
         assertTrue(prompt.contains("劇情描述"));
-        assertTrue(prompt.contains("回傳空陣列"));
-        assertTrue(prompt.contains("不要編造"));
-        assertTrue(prompt.contains("不要加說明或網址"));
+        assertTrue(prompt.contains("回傳空清單"));
+        assertTrue(prompt.contains("不編造作品"));
+        assertTrue(prompt.contains("不提供答案、網址或排名"));
     }
 
     @Test void noOpIsDisabled() {

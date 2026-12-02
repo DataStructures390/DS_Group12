@@ -25,7 +25,7 @@ class LiveProvidersWithoutKeysTest {
     @Test void searchReportsMissingBraveKeyAndSkipsAi() throws Exception {
         mvc.perform(get("/api/search").param("q", "Breaking Bad"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("NO_LIVE_SEARCH"))
+            .andExpect(jsonPath("$.status").value("PROVIDER_ERROR"))
             .andExpect(jsonPath("$.message", containsString("尚未設定 Brave 金鑰")))
             .andExpect(jsonPath("$.results.length()").value(0))
             .andExpect(jsonPath("$.aiCandidates.length()").value(0))
@@ -39,6 +39,7 @@ class LiveProvidersWithoutKeysTest {
 
     @Test void localDemoStillWorks() throws Exception {
         mvc.perform(get("/api/search").param("q", "港灣燈火"))
-            .andExpect(jsonPath("$.status").value("LOCAL_DEMO_RESULTS"));
+            .andExpect(jsonPath("$.status").value("PROVIDER_ERROR"))
+            .andExpect(jsonPath("$.results.length()", greaterThan(0)));
     }
 }

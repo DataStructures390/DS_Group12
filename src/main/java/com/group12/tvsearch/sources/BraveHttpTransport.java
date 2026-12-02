@@ -52,6 +52,10 @@ public final class BraveHttpTransport implements BraveTransport {
 
     @Override
     public Optional<String> fetch(String normalizedQuery, int count) {
+        return fetchMeasured(normalizedQuery, count, ignored -> {});
+    }
+
+    Optional<String> fetchMeasured(String normalizedQuery, int count, java.util.function.IntConsumer onRequest) {
         if (!configured()) {
             throw new BraveSearchException("尚未設定 Brave 金鑰（BRAVE_SEARCH_API_KEY），網頁搜尋未連接。");
         }
@@ -73,6 +77,7 @@ public final class BraveHttpTransport implements BraveTransport {
             .GET().build();
         HttpResponse<String> response;
         try {
+            onRequest.accept(1);
             response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new BraveSearchException("Brave 網頁搜尋逾時或連線失敗，這次沒有重試。");
