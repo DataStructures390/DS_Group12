@@ -310,4 +310,35 @@ class FallbackEngineTest {
         var out = h.run("actor");
         assertEquals(Status.RESULTS, out.status()); assertEquals(3, out.results().size());
     }
+
+    @Test void rejectedAiCandidateReportsWhichGateRejectedThePagesWithoutRelaxingVerification() {
+        var h = new Harness(); h.suggestions = List.of("候選");
+        h.verifier = (q, r) -> false;
+        var duplicate = row("https://dup.example/a", "真人影集", ResultCategory.SERIES_INFORMATION);
+        h.responses.put("候選", List.of(
+                row("javascript:alert(1)", "真人影集", ResultCategory.SERIES_INFORMATION),
+                row("https://anime.example/a", "虛構作品（動畫）", ResultCategory.SERIES_INFORMATION),
+                row("https://discussion.example/a", "真人影集", ResultCategory.COMMUNITY_DISCUSSION),
+                duplicate, duplicate,
+                new SearchResult("https://low.example/a", "[假資料] 真人影集", "", "TEST_FIXTURE",
+                        ResultCategory.SERIES_INFORMATION, 0, 0, 0, 0)));
+        var result = h.run(new Request("獄方", ResultCategory.SERIES_INFORMATION, false, 10), policy(11));
+        assertEquals(Status.NO_RESULTS, result.status());
+        String details = result.trace().stream().filter(t -> t.stage() == Stage.VERIFY)
+                .map(Trace::message).collect(java.util.stream.Collectors.joining("\n"));
+        assertTrue(details.contains("無效網址 1")); assertTrue(details.contains("範圍排除 1"));
+        assertTrue(details.contains("分類不符 1"));
+        assertTrue(details.contains("重複 1")); assertTrue(details.contains("低於分數門檻 1"));
+        assertTrue(details.contains("身分／相關性未通過 1")); assertTrue(details.contains("通過 0"));
+        assertTrue(result.aiCandidates().isEmpty()); assertEquals(1, result.aiCalls());
+    }
+
+    @Test void tracesDistinguishNoAiCandidatesFromCandidatesWithNoSearchResults() {
+        var empty = new Harness().run("郁方");
+        assertTrue(empty.trace().stream().anyMatch(t -> t.message().contains("清理後候選 0 個")));
+        var h = new Harness(); h.suggestions = List.of("候選"); var noPages = h.run("獄方");
+        assertTrue(noPages.trace().stream().anyMatch(t -> t.message().contains("清理後候選 1 個")));
+        assertTrue(noPages.trace().stream().anyMatch(t -> t.stage() == Stage.VERIFY && t.query().equals("候選")
+                && t.message().contains("檢查 0 筆")));
+    }
 }
