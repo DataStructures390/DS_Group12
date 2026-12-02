@@ -122,6 +122,35 @@ public class HttpTmdbClient implements TmdbClient, TmdbCatalogSource {
         return new Page(page, json.path("total_pages").asInt(), ids);
     }
 
+    /** Our own bound on pages per country; the TMDB reference states no maximum. */
+    static final int MAX_DISCOVER_PAGE = 500;
+
+    /**
+     * One request; checked 2026-12-03 against https://developer.themoviedb.org/reference/discover-tv.
+     * country is an ISO 3166-1 code such as KR. A country without series answers an empty page.
+     */
+    @Override public Page discover(String country, int page) {
+        if (country == null || !country.matches("[A-Z]{2}"))
+            throw new IllegalArgumentException("Country must be a two-letter code such as KR");
+        if (page < 1 || page > MAX_DISCOVER_PAGE)
+            throw new IllegalArgumentException("Discover page must be between 1 and " + MAX_DISCOVER_PAGE);
+        JsonNode json = get("discover/tv?include_adult=false&language=en-US&sort_by=popularity.desc&with_origin_country="
+            + country + "&page=" + page);
+        JsonNode rows = json.path("results");
+        int total = json.path("total_pages").asInt(-1);
+        if (!json.path("page").isIntegralNumber() || !json.path("page").canConvertToInt() || json.path("page").asInt() != page
+                || !json.path("total_pages").isIntegralNumber() || !json.path("total_pages").canConvertToInt()
+                || total < 0 || (total < page && !rows.isEmpty()) || !rows.isArray() || rows.size() > 100)
+            throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+        var ids = new java.util.ArrayList<Long>();
+        for (var row : rows) {
+            if (!row.path("id").isIntegralNumber() || !row.path("id").canConvertToLong() || row.path("id").asLong() <= 0)
+                throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+            ids.add(row.path("id").asLong());
+        }
+        return new Page(page, total, ids);
+    }
+
     @Override public Optional<Basic> basic(long id) {
         if (id <= 0) throw new IllegalArgumentException("A positive TMDB TV ID is required");
         JsonNode details = get("tv/" + id + "?language=en-US");

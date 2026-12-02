@@ -92,6 +92,58 @@ class HttpTmdbClientTest {
         assertEquals(1, requests.get());
     }
 
+    @Test void countryListingSendsOneFilteredPopularityRequest() {
+        searchBody = "{\"page\":3,\"total_pages\":40,\"results\":[{\"id\":789},{\"id\":456}]}";
+        var page = client().discover("KR", 3);
+        assertEquals(List.of(789L, 456L), page.ids());
+        assertEquals(3, page.page());
+        assertEquals(40, page.totalPages());
+        assertEquals(1, requests.get());
+        assertEquals(List.of("include_adult=false", "language=en-US", "sort_by=popularity.desc",
+            "with_origin_country=KR", "page=3"), List.of(lastQuery.get().split("&")));
+    }
+
+    @Test void countryWithoutSeriesIsAnEmptyPage() {
+        searchBody = "{\"page\":1,\"total_pages\":0,\"total_results\":0,\"results\":[]}";
+        var page = client().discover("TW", 1);
+        assertEquals(List.of(), page.ids());
+        assertEquals(0, page.totalPages());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "kr", "KOR", "K1", "KR&page=2"})
+    void invalidCountryOrPageMakesNoRequest(String country) {
+        assertThrows(IllegalArgumentException.class, () -> client().discover(country, 1));
+        assertThrows(IllegalArgumentException.class, () -> client().discover(null, 1));
+        assertThrows(IllegalArgumentException.class, () -> client().discover("KR", 0));
+        assertThrows(IllegalArgumentException.class, () -> client().discover("KR", HttpTmdbClient.MAX_DISCOVER_PAGE + 1));
+        assertEquals(0, requests.get());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{\"page\":2,\"total_pages\":20,\"results\":[]}",
+        "{\"page\":1,\"total_pages\":0,\"results\":[{\"id\":1}]}",
+        "{\"page\":1,\"total_pages\":-1,\"results\":[]}",
+        "{\"page\":1,\"total_pages\":20,\"results\":[{\"id\":-1}]}",
+        "{\"page\":1,\"total_pages\":20,\"results\":[{\"id\":\"123\"}]}",
+        "{\"page\":1,\"total_pages\":20,\"results\":{}}",
+        "{\"page\":1,\"results\":[]}"
+    })
+    void malformedCountryListsFailSafely(String body) {
+        searchBody = body;
+        assertEquals(TmdbAccessException.Reason.MALFORMED_RESPONSE,
+            assertThrows(TmdbAccessException.class, () -> client().discover("JP", 1)).reason());
+    }
+
+    @Test void otherSourcesRefuseCountryListing() {
+        TmdbCatalogSource source = new TmdbCatalogSource() {
+            public Page popular(int page) { return new Page(page, 1, List.of()); }
+            public java.util.Optional<Basic> basic(long id) { return java.util.Optional.empty(); }
+        };
+        assertThrows(UnsupportedOperationException.class, () -> source.discover("KR", 1));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
         "{\"page\":2,\"total_pages\":20,\"results\":[]}",
