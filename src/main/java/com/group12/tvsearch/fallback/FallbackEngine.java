@@ -106,10 +106,15 @@ public final class FallbackEngine {
                     stage = Stage.AI_SUGGEST;
                     aiCalls++;
                     List<String> suggestions = AiSuggestions.clean(call(() -> ports.ai().suggestQueries(query)), query);
-                    trace.add(new Trace(stage, query, 0, "已請 AI 建議一次；候選仍需重新搜尋驗證。"));
+                    trace.add(new Trace(stage, query, 0, "已請 AI 建議一次；清理後候選 " + suggestions.size()
+                            + " 個，仍需重新搜尋驗證。"));
                     for (String suggestion : suggestions) {
                         List<SearchResult> verified = lookup(Stage.VERIFY, suggestion);
-                        if (verified.isEmpty()) continue;
+                        if (verified.isEmpty()) {
+                            trace.add(new Trace(Stage.VERIFY, processor.normalize(suggestion), 0,
+                                    "此 AI 候選未取得已驗證結果；請參考同階段的篩選計數。"));
+                            continue;
+                        }
                         Participation participation = Participation.NOT_APPLICABLE;
                         if (request.actorQuery()) {
                             participation = call(() -> ports.participation().apply(query, suggestion));
@@ -142,28 +147,37 @@ public final class FallbackEngine {
             stage = next;
             String normalized = processor.normalize(term);
             if (normalized.isBlank() || normalized.length() > FallbackPolicy.MAX_QUERY_CHARS
-                    || !searched.add(normalized)) return List.of();
+                    || !searched.add(normalized)) {
+                trace.add(new Trace(stage, normalized, 0, "查詢空白、過長或已搜尋過，未再次送出。"));
+                return List.of();
+            }
             if (searches >= policy.maxSearchCalls()) throw new FallbackCalls.Stopped(Status.LIMIT_REACHED);
             searches++; // Failed requests also consume the budget.
             List<SearchResult> raw = call(() -> ports.search().search(normalized, 50));
             List<SearchResult> accepted = new ArrayList<>();
             Set<String> seenUrls = new HashSet<>();
+            int invalidUrl = 0, wrongCategory = 0, outOfScope = 0, duplicate = 0, lowScore = 0, unverified = 0;
             for (SearchResult row : raw.stream().limit(50).toList()) {
-                if (row == null || !safeUrl(row.url())
-                        || (request.category() != null && request.category() != row.category())) continue;
+                if (row == null || !safeUrl(row.url())) { invalidUrl++; continue; }
+                if (request.category() != null && request.category() != row.category()) { wrongCategory++; continue; }
                 var decision = scope.evaluate(row);
                 if (decision.action() == ScopeFilter.Action.EXCLUDE) {
+                    outOfScope++;
                     trace.add(new Trace(stage, normalized, 0, decision.reason().message()));
                     continue;
                 }
-                if (!seenUrls.add(ResultMerger.canonicalUrl(row.url()))) continue;
-                if (ranking.score(row) < policy.minimumScore()) continue;
+                if (!seenUrls.add(ResultMerger.canonicalUrl(row.url()))) { duplicate++; continue; }
+                if (ranking.score(row) < policy.minimumScore()) { lowScore++; continue; }
                 if (verifications >= policy.maxVerificationCalls()) throw new FallbackCalls.Stopped(Status.LIMIT_REACHED);
                 verifications++;
                 var context = new VerificationQuery(query, normalized, next, expectedTvId);
                 if (call(() -> ports.verifyResult().test(context, row))) accepted.add(row);
+                else unverified++;
             }
-            trace.add(new Trace(stage, normalized, accepted.size(), "已用「" + normalized + "」搜尋並驗證結果。"));
+            trace.add(new Trace(stage, normalized, accepted.size(), "已用「" + normalized + "」搜尋；檢查 "
+                    + Math.min(50, raw.size()) + " 筆：無效網址 " + invalidUrl + "、分類不符 " + wrongCategory
+                    + "、範圍排除 " + outOfScope + "、重複 " + duplicate + "、低於分數門檻 " + lowScore
+                    + "、身分／相關性未通過 " + unverified + "、通過 " + accepted.size() + "。"));
             return accepted;
         }
 
