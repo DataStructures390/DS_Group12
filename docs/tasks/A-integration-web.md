@@ -110,6 +110,8 @@ B 要做「搜尋演員名字，列出他演過的影集」。TMDB 程式與金�
 2. 設定 `search.page.provider=none|fixture|tavily-live`（預設 `none`）與 `search.page.tavily.max-credits`（預設 60）；超過上限停用並回傳原因，不重試。
 3. 測試只用假實作與假伺服器，不連網路。
 
+交付指引（`A/page-source` 分支，待合併）：見 [`../PAGE_SOURCE.md`](../PAGE_SOURCE.md)，含 fixture 網址、設定、失敗診斷、快取與保守 credits 預留。自動測試不呼叫真實 Tavily；live 報告延至 page-source、page-content-keywords、verify-same-title 都合併後再跑。
+
 ### `A/page-content-keywords`（第 1 階段，12/08 前）
 1. Tavily 搜尋加 `include_raw_content`，把整頁文字放進結果（不另外抓網頁）。
 2. K 分數改成：查詢關鍵字在標題、摘要、整頁文字中的出現次數乘上各自權重（權重寫成常數並在文件說明）；沒有整頁文字時退回原本算法。
