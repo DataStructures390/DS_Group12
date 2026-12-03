@@ -14,7 +14,14 @@ public record SearchResponse(
         List<com.group12.tvsearch.fallback.FallbackTypes.Trace> trace,
         com.group12.tvsearch.model.ActorSearchResult actor,
         com.group12.tvsearch.model.SearchDiagnostics diagnostics,
-        List<com.group12.tvsearch.model.SeriesCandidate> seriesCandidates) {
+        List<com.group12.tvsearch.model.SeriesCandidate> seriesCandidates,
+        List<com.group12.tvsearch.model.RelatedKeyword> relatedKeywords) {
+    public SearchResponse(String query,String status,String message,List<ScoredSearchResult> results,
+            List<AiCandidateResult> aiCandidates,String aiNotice,List<com.group12.tvsearch.fallback.FallbackTypes.Trace> trace,
+            com.group12.tvsearch.model.ActorSearchResult actor,com.group12.tvsearch.model.SearchDiagnostics diagnostics,
+            List<com.group12.tvsearch.model.SeriesCandidate> seriesCandidates) {
+        this(query,status,message,results,aiCandidates,aiNotice,trace,actor,diagnostics,seriesCandidates,List.of());
+    }
     public SearchResponse(String query,String status,String message,List<ScoredSearchResult> results,
             List<AiCandidateResult> aiCandidates,String aiNotice,List<com.group12.tvsearch.fallback.FallbackTypes.Trace> trace,
             com.group12.tvsearch.model.ActorSearchResult actor,com.group12.tvsearch.model.SearchDiagnostics diagnostics) {
@@ -30,6 +37,7 @@ public record SearchResponse(
         results = List.copyOf(results);
         trace = List.copyOf(trace);
         seriesCandidates=List.copyOf(seriesCandidates);
+        relatedKeywords=List.copyOf(relatedKeywords);
     }
 
     public SearchResponse(String query, String status, String message, List<ScoredSearchResult> results) {

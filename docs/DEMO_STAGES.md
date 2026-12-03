@@ -33,6 +33,24 @@ record PageContent(String url, String title, String text) {}
 - 設定：`search.page.provider=none|fixture|tavily-live`，預設 `none`；組員用 `fixture`。
 - 搜尋結果的整頁文字（第 1、4 階段要用）也透過同一個 `PageContent` 傳遞，B 不需要自己呼叫 Tavily。
 
+### 第 2／4 階段整合接口（A/integration-hooks）
+
+```java
+// service/：B／C 的類別只要實作並註冊為 Spring bean，NoOp 會自動退讓。
+List<RelatedKeyword> RelatedKeywordSource.relatedKeywords(String query, List<SearchResult> topResults);
+List<SiteRanking> SiteRankingSource.rankSites(String query, List<SearchResult> topResults);
+// model/：pageCount 是出現於幾個不同網頁，不是同一頁的詞頻。
+record RelatedKeyword(String term, int pageCount) {}
+record SiteRanking(String rootUrl, double siteScore, SiteNode root) {}
+record SiteNode(String url, String title, double pageScore, List<SiteNode> children) {}
+```
+
+**B 怎麼接**：在 B 的資料夾實作 `RelatedKeywordDeriver implements RelatedKeywordSource`，用 `@Component` 或 B 自己的 `@Bean` 註冊。每次 `SearchService.search`（含快照命中、分類／演員參數）完成後收到最終重排的唯讀結果，數量依搜尋 limit（最多 50）；由 B 選取前幾名，讀 `SearchResult.pageContent()` 的既有內文，缺內文略過。不呼叫 Extract／Map、不重新抓網頁。回傳的詞放在 `/api/search` 的 `relatedKeywords`；沒有 B bean 時固定為 `[]`。沒有相關詞不等於已找到替代影集。
+
+**C 怎麼接**：在 `sitetree/` 實作 `SiteRankingSource` 並註冊 bean；注入現有唯一的 `PageSource`，不要自行 `new TavilyPageSource` 或另開額度。只在 `GET /api/site-ranking?q=...` 收到請求時建樹；傳入最終排名前 3 筆，C 負責根網址去重、BFS、深度 2／每棵最多 20 頁與後序加總。`pageScore` 是本頁分數，`siteScore` 是網站加總，A 不代算或改寫 C 的分數。共用 `search.page.tavily.max-credits` 的程序級上限與 PageSource 內文／子連結快取；同一 q 的完整排名另外沿用 `search.page.cache-seconds`（300 秒）及 `cache-capacity`（256），相同查詢的同時請求只建一次。失敗拋出時不快取、不自動重試；空白或超長 q 不呼叫來源。沒有 C bean 時回傳 `[]`，不宣稱網站樹已完成。
+
+這次只交付接口與離線假實作驗證，不增加 D 的按鈕或實作 B／C 演算法。上方早期「尚無 API」的界線，在本接口 PR 合併後以本節為準；NoOp 空清單仍不是演算法交付。普通搜尋永遠不呼叫 `SiteRankingSource`。
+
 ## Tavily 用量上限
 
 免費方案每月 1,000 credits。官方計價（2026-12-03 查 docs.tavily.com）：Search basic 1 credit／次；Extract basic 每 5 個成功網址 1 credit；Map 每 10 個成功頁面 1 credit。

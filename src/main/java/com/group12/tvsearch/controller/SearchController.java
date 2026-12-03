@@ -12,9 +12,23 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 public class SearchController {
     private final SearchService searchService;
+    private final com.group12.tvsearch.service.SiteRankingService siteRankings;
 
     public SearchController(SearchService searchService) {
+        this(searchService,new com.group12.tvsearch.service.SiteRankingService(
+            searchService,new com.group12.tvsearch.service.NoOpSiteRankingSource(),300,256));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SearchController(SearchService searchService, com.group12.tvsearch.service.SiteRankingService siteRankings) {
         this.searchService = searchService;
+        this.siteRankings = siteRankings;
+    }
+
+    @GetMapping("/site-ranking")
+    public java.util.List<com.group12.tvsearch.model.SiteRanking> siteRanking(
+            @RequestParam(defaultValue = "") String q) {
+        return siteRankings.rankSites(q);
     }
 
     @GetMapping("/search")
