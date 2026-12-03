@@ -100,6 +100,40 @@ public class HttpTmdbClient implements TmdbClient, TmdbCatalogSource {
         return resolveSeriesById(id);
     }
 
+    @Override public Candidates seriesCandidates(String title) {
+        String query=processor.normalize(title);
+        if(query.isBlank()) return new Candidates(java.util.List.of(),true);
+        JsonNode result=get("search/tv?include_adult=false&page=1&language=en-US&query="+URLEncoder.encode(query,StandardCharsets.UTF_8));
+        if(!result.path("results").isArray() || result.path("results").size()>20)
+            throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+        var choices=new java.util.LinkedHashMap<Long,com.group12.tvsearch.model.SeriesCandidate>();
+        for(var row:result.path("results")) {
+            if(!row.isObject()) throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+            String name=textOrEmpty(row,"name"), original=textOrEmpty(row,"original_name");
+            if(!query.equals(processor.normalize(name)) && !query.equals(processor.normalize(original))) continue;
+            if(!row.path("id").isIntegralNumber() || !row.path("id").canConvertToLong() || row.path("id").asLong()<=0)
+                throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+            String date=textOrEmpty(row,"first_air_date");
+            if(!date.isBlank()) try { java.time.LocalDate.parse(date); }
+            catch(java.time.format.DateTimeParseException e) { throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE); }
+            var countries=new LinkedHashSet<String>();
+            if(row.hasNonNull("origin_country")) {
+                if(!row.path("origin_country").isArray()) throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+                for(var country:row.path("origin_country")) {
+                    if(!country.isTextual() || !country.asText().matches("[A-Z]{2}")) throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+                    countries.add(country.asText());
+                }
+            }
+            long id=row.path("id").asLong();
+            var candidate=new com.group12.tvsearch.model.SeriesCandidate(id,name.isBlank()?original:name,
+                original.isBlank()?name:original,String.join(",",countries),date);
+            var previous=choices.putIfAbsent(id,candidate);
+            if(previous!=null && !previous.equals(candidate)) throw failure(TmdbAccessException.Reason.MALFORMED_RESPONSE);
+        }
+        return new Candidates(java.util.List.copyOf(choices.values()),result.path("total_pages").isIntegralNumber() && result.path("total_pages").canConvertToInt()
+            && result.path("total_pages").asInt()>=0 && result.path("total_pages").asInt()<=1);
+    }
+
     @Override public Optional<Series> resolveSeriesById(long id) {
         if (id <= 0) throw new IllegalArgumentException("A positive TMDB TV ID is required");
         JsonNode details = get("tv/" + id + "?language=en-US");

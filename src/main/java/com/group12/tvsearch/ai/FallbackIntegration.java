@@ -71,7 +71,7 @@ public final class FallbackIntegration {
         var d=loaded.hit() ? new SearchDiagnostics(0,0,0,1,true,0) : response.diagnostics();
         String status=category!=null && results.isEmpty() && response.status().endsWith("RESULTS") ? "NO_RESULTS" : response.status();
         String message=response.message()+(loaded.hit()?"（重用尚未到期的搜尋快照，未發出新的網頁請求。）":"");
-        return new SearchResponse(query,status,message,results,candidates,response.aiNotice(),response.trace(),response.actor(),d);
+        return new SearchResponse(query,status,message,results,candidates,response.aiNotice(),response.trace(),response.actor(),d,response.seriesCandidates());
     }
 
     private SearchResponse local(String q) {
@@ -94,12 +94,28 @@ public final class FallbackIntegration {
         var verifier=new ResultVerifier(catalog,scopedTmdb);
         var initial=local(query);
         if(initial.status().equals("CATALOG_EXPIRED")) return initial;
-        Set<Long> known=catalog.ids(query);
+        Set<Long> localKnown=catalog.ids(query);
         if(web instanceof NoOpWebSearchClient) {
-            var actor=known.isEmpty()?actors.recognize(query,selected):ActorSearchResult.empty();
+            var actor=localKnown.isEmpty()?actors.recognize(query,selected):ActorSearchResult.empty();
             return new SearchResponse(query,actor.status().equals("UNAVAILABLE")?"PROVIDER_ERROR":initial.status(),
                 actor.status().equals("UNAVAILABLE")?actor.message():initial.message(),initial.results(),List.of(),null,
                 List.of(),actor,new SearchDiagnostics(0,0,tmdbCalls.get(),0,false,0));
+        }
+        SeriesChoices.Selection choice=null;
+        if(localKnown.size()!=1 && selected==null) try { choice=SeriesChoices.resolve(query,scopedTmdb,catalog); }
+        catch(TmdbAccessException e) {
+            return new SearchResponse(query,"PROVIDER_ERROR","影集辨識服務暫時無法使用（"+e.reason()+"），未重試。",List.of(),List.of(),null,
+                List.of(),ActorSearchResult.empty(),new SearchDiagnostics(0,0,tmdbCalls.get(),0,false,0));
+        }
+        if(choice!=null && choice.ambiguous()) return new SearchResponse(query,"AMBIGUOUS",SeriesChoices.message(choice),List.of(),List.of(),null,
+            List.of(new Trace(Stage.DONE,query,0,"先選擇同名影集，未呼叫網頁搜尋或 AI。")),ActorSearchResult.empty(),
+            new SearchDiagnostics(0,0,tmdbCalls.get(),0,false,0),choice.candidates());
+        final Long chosenId=choice==null || choice.verified()==null?null:choice.verified().id();
+        final String engineQuery=chosenId==null?query:choice.query();
+        Set<Long> known=chosenId==null?localKnown:Set.of(chosenId);
+        if(chosenId!=null) for(var c:choice.candidates()) {
+            verifier.addIdentity(c.tvId(),c.title(),c.firstAirDate());
+            verifier.addIdentity(c.tvId(),c.originalTitle(),c.firstAirDate());
         }
         var actorState=new java.util.concurrent.atomic.AtomicReference<>(ActorSearchResult.empty());
         Recognition recognition=known.size()>1?Recognition.AMBIGUOUS:known.size()==1?Recognition.RECOGNIZED:Recognition.UNRECOGNIZED;
@@ -124,10 +140,11 @@ public final class FallbackIntegration {
             return recognition;
         },term -> actors.matches(),
             (context,row) -> {
-                try { return verifier.verify(context,row); }
+                try { return verifier.verify(chosenId==null?context:
+                    new VerificationQuery(context.originalQuery(),context.query(),context.stage(),chosenId),row); }
                 catch(TmdbAccessException e) { problem.set("影集驗證暫時無法使用。"); throw e; }
             },(name,candidate) -> actors.participation(candidate,verifier),new AiFallbackAdapter(ai,aiCalls::addAndGet,problem::set));
-        var outcome=new FallbackEngine(policy,ports).search(new Request(query,null,known.isEmpty(),50));
+        var outcome=new FallbackEngine(policy,ports).search(new Request(engineQuery,null,known.isEmpty(),50));
         var actor=actorState.get();
         var formal=new ArrayList<SearchResult>(); outcome.results().forEach(r -> formal.add(r.result()));
         // Self-authored demo documents stay explicitly synthetic, never evidence for a real TV identity.
