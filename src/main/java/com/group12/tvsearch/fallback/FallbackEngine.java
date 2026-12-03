@@ -9,6 +9,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -40,6 +41,8 @@ public final class FallbackEngine {
         final long deadline = System.nanoTime() + policy.totalTimeout().toNanos();
         final Set<String> searched = new HashSet<>();
         final List<SearchResult> formal = new ArrayList<>();
+        final LinkedHashMap<Long, List<SearchResult>> actorGroups = new LinkedHashMap<>();
+        int searchLimit;
         final List<Candidate> candidates = new ArrayList<>();
         final List<Trace> trace = new ArrayList<>();
         int searches, aiCalls, verifications;
@@ -49,6 +52,7 @@ public final class FallbackEngine {
             this.request = request;
             query = processor.normalize(request.query());
             limit = Math.max(1, Math.min(50, request.limit()));
+            searchLimit = request.actorQuery() ? Math.min(6, policy.maxSearchCalls()) : policy.maxSearchCalls();
         }
 
         Outcome run() {
@@ -58,15 +62,16 @@ public final class FallbackEngine {
             try {
                 Recognition recognition = call(() -> ports.recognition().apply(query));
                 if (recognition == Recognition.AMBIGUOUS) return finish(Status.AMBIGUOUS);
+                boolean checkActorFirst = recognition == Recognition.UNRECOGNIZED && request.actorQuery();
                 formal.addAll(lookup(Stage.ORIGINAL, query));
-                if (enough()) return finish(Status.RESULTS);
+                if (!checkActorFirst && enough()) return finish(Status.RESULTS);
 
                 stage = Stage.ALIASES;
                 List<String> aliases = terms(call(() -> ports.aliases().expand(query)), policy.maxAliasQueries());
                 if (aliases.isEmpty()) trace.add(new Trace(stage, query, 0, "沒有可用的已查核別名，略過此階段。"));
                 for (String alias : aliases) {
                     formal.addAll(lookup(Stage.ALIASES, alias));
-                    if (enough()) return finish(Status.RESULTS);
+                    if (!checkActorFirst && enough()) return finish(Status.RESULTS);
                 }
 
                 List<ActorWork> actorTitles = List.of();
@@ -84,24 +89,32 @@ public final class FallbackEngine {
                     // Different works can share a title; do not silently choose an identity.
                     if (actorTitles.stream().map(w -> processor.normalize(w.title())).distinct().count() < actorTitles.size())
                         return finish(Status.AMBIGUOUS);
+                    if (!actorTitles.isEmpty()) {
+                        searchLimit = Math.min(searchLimit, 6);
+                        trace.add(new Trace(stage, query, 0,
+                                "依演員作品順序搜尋前 3 部；每部先選一頁，再依既有分數補齊，總搜尋最多 6 次。"));
+                    }
                     for (ActorWork work : actorTitles) {
-                        formal.addAll(lookup(Stage.ACTOR, work.title(), work.tvId()));
-                        if (enough()) return finish(Status.RESULTS);
+                        addActorPages(work.tvId(), lookup(Stage.ACTOR, work.title(), work.tvId()));
                     }
                 }
+
+                if (enough()) return finish(Status.RESULTS);
 
                 // Prefer the evidenced title over adding "心得" to an actor's name or an alias.
                 String base = !actorTitles.isEmpty() ? actorTitles.get(0).title() : !aliases.isEmpty() ? aliases.get(0) : query;
                 String[] related = {base + " 心得", base + " 影評"};
                 for (int i = 0; i < policy.maxRelatedQueries(); i++) {
-                    formal.addAll(lookup(Stage.RELATED_TERMS, related[i],
-                            actorTitles.isEmpty() ? null : actorTitles.get(0).tvId()));
+                    Long tvId = actorTitles.isEmpty() ? null : actorTitles.get(0).tvId();
+                    List<SearchResult> pages = lookup(Stage.RELATED_TERMS, related[i], tvId);
+                    if (tvId == null) formal.addAll(pages);
+                    else addActorPages(tvId, pages);
                     if (enough()) return finish(Status.RESULTS);
                 }
 
                 // Latest STATUS decision: only unrecognized works may trigger AI, at most once.
                 if (recognition == Recognition.UNRECOGNIZED && actorTitles.isEmpty()) {
-                    if (searches >= policy.maxSearchCalls() || verifications >= policy.maxVerificationCalls())
+                    if (searches >= searchLimit || verifications >= policy.maxVerificationCalls())
                         throw new FallbackCalls.Stopped(Status.LIMIT_REACHED);
                     stage = Stage.AI_SUGGEST;
                     aiCalls++;
@@ -151,7 +164,7 @@ public final class FallbackEngine {
                 trace.add(new Trace(stage, normalized, 0, "查詢空白、過長或已搜尋過，未再次送出。"));
                 return List.of();
             }
-            if (searches >= policy.maxSearchCalls()) throw new FallbackCalls.Stopped(Status.LIMIT_REACHED);
+            if (searches >= searchLimit) throw new FallbackCalls.Stopped(Status.LIMIT_REACHED);
             searches++; // Failed requests also consume the budget.
             List<SearchResult> raw = call(() -> ports.search().search(normalized, 50));
             List<SearchResult> accepted = new ArrayList<>();
@@ -181,6 +194,11 @@ public final class FallbackEngine {
             return accepted;
         }
 
+        void addActorPages(long tvId, List<SearchResult> pages) {
+            actorGroups.computeIfAbsent(tvId, ignored -> new ArrayList<>()).addAll(pages);
+            formal.addAll(pages);
+        }
+
         boolean enough() {
             return merger.deduplicate(formal).size() >= Math.min(limit, policy.requiredResults());
         }
@@ -197,7 +215,7 @@ public final class FallbackEngine {
             trace.add(new Trace(Stage.DONE, query, merger.deduplicate(formal).size(), message));
             List<String> hints = status == Status.NO_RESULTS
                     ? List.of("請試完整原文劇名、已知別名，或補充角色與劇情線索。") : List.of();
-            return new Outcome(status, message, rank(formal, limit), candidates, trace, hints,
+            return new Outcome(status, message, ActorResultOrder.arrange(formal, actorGroups.values(), limit), candidates, trace, hints,
                     searches, aiCalls, verifications);
         }
     }
