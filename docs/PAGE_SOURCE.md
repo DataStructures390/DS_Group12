@@ -1,0 +1,47 @@
+# PageSource：給 B／C 的整頁文字與子連結介面
+
+## 使用方式
+
+`PageSource`、`PageContent` 位於 `com.group12.tvsearch.sources`，由 Spring 注入；`new FixturePageSource` 也可供純單元測試使用。沒有新增 Maven 相依。
+
+```java
+PageSource source = FixturePageSource.fromClasspath();
+Optional<PageContent> page = source.content("https://drama.example/");
+List<String> children = source.childLinks("https://drama.example/", 20);
+```
+
+`content(url)` 取不到就回 `Optional.empty()`；`childLinks(rootUrl, limit)` 取不到回空清單，不向 B／C 拋出連線、額度或格式例外。空清單也可能代表成功取得一頁但沒有子連結，請配合 `status().problem()` 判讀。
+
+`PageContent(url,title,text)` 的 title 在 Extract 沒提供時為空字串，不從內文猜造；text 保留 Extract 的文字。子連結是 Map 的一層發現結果，不宣稱 Map 已證明 HTML 的直接父子關係；同 host（不含其他子網域）、排除根網址、移除 fragment、去重、保留供應商順序，每次最多 20 個。無效 URL 或 limit<=0 不發請求。
+
+## 設定
+
+| 設定 | 預設 | 說明 |
+|---|---|---|
+| `search.page.provider` | `none` | `none`／`fixture`／`tavily-live`；環境變數 `PAGE_SOURCE_PROVIDER` |
+| `search.page.tavily.max-credits` | `60` | 每次啟動共用 Extract／Map 的保守預留上限；`PAGE_TAVILY_MAX_CREDITS` |
+| `search.page.tavily.timeout-seconds` | `15` | 本機 HTTP 完整回應等待期限，逾時取消、不重試 |
+| `search.page.cache-seconds` | `300` | 有界記憶體 TTL；0 關閉，期限不隨讀取延長 |
+| `search.page.cache-capacity` | `256` | content 與 childLinks 各自的上限；同鍵併發共用一次載入 |
+
+`none` 不需要金鑰、不會連網；`fixture` 讀 `src/main/resources/fixtures/page-source-fixture.json`。fixture 根為 `https://drama.example/`，共 3 層：根 → series → breaking-bad／dark，另有 leaf 無子連結、unavailable 取不到內容；內文與標題標 [假資料]，全部網址是 .example。
+
+`tavily-live` 只讀 `TAVILY_API_KEY`。建立 bean 或啟動應用不發請求；只有呼叫 content／childLinks 才可能送出 API 請求。本 PR 沒有搜尋流程、排名、網站樹端點或前端接線，預設 none。
+
+## 官方 API 與 credits
+
+2026-12-03 核對官方 [Extract](https://docs.tavily.com/documentation/api-reference/endpoint/extract) 與 [Map](https://docs.tavily.com/documentation/api-reference/endpoint/map)：
+
+- Extract：POST `/extract`，一次一個 URL，extract_depth=basic、format=text，不提供 query（避免只取重新排序的片段）。
+- Map：POST `/map`，max_depth=1、max_breadth／limit<=20、allow_external=false，指定同 host。Map 沒有 search_depth=basic 參數；不提供 instructions，因此使用一般價而非指令加價。
+- 兩者都送 include_usage=true，Bearer 驗證、固定 API 端點、無分頁、不跟隨 HTTP 重新導向、不直接抓網站，403／429／其他錯誤均不重試。診斷不含金鑰或上游回應內容。
+- 官方計價：Extract basic 每 5 個成功 URL 為 1 credit；Map 無 instructions 時每 10 個成功頁為 1 credit。官方 usage.credits 可能因累積尚未達 5／10 而回 0，不能因 0 就認定沒有成本。
+- 為避免併發或未知失敗成本突破 60，上限採**保守預留**：每個單 URL Extract 預留 1，Map 預留 ceil(limit/10)。發送前原子預留；失敗、逾時或 usage=0 不退回。因此可能比實際 credits 更早停止，不能拿預留數宣稱帳單消耗。
+- `status()` 是程序全域診斷：requests、reservedCredits、maxCredits、reportedCredits、usageReports、problem。reportedCredits 只加總實際取得的 usage 回報；usageReports=0 表示尚未取得用量資料，不能當真實用量為 0。problem 為最近操作／目前設定與額度原因，不是每一個併發請求的獨立錯誤。
+- content 快取鍵為正規化 URL；childLinks 鍵另含 limit（最大 20）。成功內容與成功空子連結快取；失敗不快取。同鍵命中不預留 credits／不新增 HTTP。額度用完仍可讀到未過期快取。
+
+## 驗證範圍
+
+全部自動測試使用 .example 自寫內容、fixture 與 loopback 假 API。包含型別／格式、HTTP 錯誤不重試、逾時涵蓋 response body、取消／中斷、額度競爭、快取期限／併發及無金鑰啟動。沒有連真實 Tavily，未宣稱 Extract／Map 真實品質、延遲或帳單已驗收。
+
+B 可先用 PageContent.text 統計相關詞；C 可用 childLinks 做自己的 BFS。網站樹的深度、跨頁去重、網站加總分數與按鈕觸發由 C／後續整合處理。本 PR 不實作這些搜尋行為。

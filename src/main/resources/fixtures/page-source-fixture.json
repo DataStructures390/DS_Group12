@@ -1,0 +1,48 @@
+{
+  "_note": "Project-authored fake 3-level site. Reserved .example URLs; null text means unavailable.",
+  "pages": [
+    {
+      "url": "https://drama.example/",
+      "title": "[假資料] 影集首頁",
+      "text": "[假資料] 影集首頁，Breaking Bad、Dark 與演員專題。",
+      "children": [
+        "https://drama.example/series",
+        "https://drama.example/leaf",
+        "https://drama.example/unavailable"
+      ]
+    },
+    {
+      "url": "https://drama.example/series",
+      "title": "[假資料] 影集分類",
+      "text": "[假資料] Breaking Bad 影集分類與角色討論。",
+      "children": [
+        "https://drama.example/series/breaking-bad",
+        "https://drama.example/series/dark"
+      ]
+    },
+    {
+      "url": "https://drama.example/series/breaking-bad",
+      "title": "[假資料] Breaking Bad",
+      "text": "[假資料] Breaking Bad 化學老師與家人的故事。",
+      "children": []
+    },
+    {
+      "url": "https://drama.example/series/dark",
+      "title": "[假資料] Dark",
+      "text": "[假資料] Dark 小鎮時間謎團。",
+      "children": []
+    },
+    {
+      "url": "https://drama.example/leaf",
+      "title": "[假資料] 無子連結頁",
+      "text": "[假資料] 一頁沒有子連結的內容。",
+      "children": []
+    },
+    {
+      "url": "https://drama.example/unavailable",
+      "title": "[假資料] 無法取得頁",
+      "text": null,
+      "children": []
+    }
+  ]
+}
