@@ -6,29 +6,24 @@ import java.text.Normalizer;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/**
- * Full-page K on the same 0..100 scale as the title+snippet coverage K.
- * K = coverage + (100 - coverage) * BODY_SHARE * (1 - exp(-weightedTotal / SATURATION)).
- * Coverage is the floor, so turning page text on never lowers K; occurrence counts only add a
- * saturating bonus that can fill at most BODY_SHARE of the remaining headroom. See docs/PAGE_CONTENT_KEYWORDS.md.
- */
+/** Uniform opt-in K for every Tavily page: coverage plus a saturating occurrence component. */
 public final class KeywordFrequency {
     public static final int TITLE_WEIGHT=5, SNIPPET_WEIGHT=3, BODY_WEIGHT=1;
     public static final int MAX_SCORE=100;
-    /** Largest share of the headroom above coverage that occurrence counts can add. */
-    public static final double BODY_SHARE=0.5;
+    /** Coverage retains primary relevance; 25% remains available for occurrence-based ordering. */
+    public static final double COVERAGE_WEIGHT=0.75;
     /** Weighted occurrences at which about 63% of the bonus is reached (1 - 1/e). */
     public static final double SATURATION=20;
     private static final Pattern WORDS=Pattern.compile("[\\p{IsLatin}\\p{N}]+|[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangul}]+|[\\p{L}]+");
     private KeywordFrequency() {}
     public record Calculation(double score, KeywordEvidence evidence) {}
 
-    /** Computes the coverage floor the same way as the web result mappers (query-term coverage of title + snippet). */
+    /** Computes coverage the same way as the web result mappers (query-term coverage of title + snippet). */
     public static Calculation calculate(String query,String title,String snippet,String body) {
         return calculate(query,title,snippet,body,coverage(query,(title==null?"":title)+" "+(snippet==null?"":snippet)));
     }
 
-    /** coverageK is the existing title+snippet K (0..100) of the same result; it is the floor of the full-page K. */
+    /** coverageK is the existing title+snippet K (0..100) of the same result; it is one input of the full-page K. */
     public static Calculation calculate(String query,String title,String snippet,String body,double coverageK) {
         var terms=new LinkedHashSet<String>();
         WORDS.matcher(normalize(query)).results().forEach(m -> terms.add(m.group()));
@@ -45,11 +40,12 @@ public final class KeywordFrequency {
         return new Calculation(scale(coverageK,weighted),new KeywordEvidence(tc,sc,bc,weighted));
     }
 
-    /** Saturating bonus on top of the coverage floor, rounded to one decimal. */
+    /** Weighted blend on a fixed 0..100 scale, rounded to one decimal. */
     static double scale(double coverageK,long weightedTotal) {
-        double floor=Double.isFinite(coverageK)?Math.max(0,Math.min(MAX_SCORE,coverageK)):0;
-        double bonus=(MAX_SCORE-floor)*BODY_SHARE*(1-Math.exp(-Math.max(0,weightedTotal)/SATURATION));
-        return Math.min(MAX_SCORE,Math.round((floor+bonus)*10)/10.0);
+        double coverage=Double.isFinite(coverageK)?Math.max(0,Math.min(MAX_SCORE,coverageK)):0;
+        double frequency=MAX_SCORE*(1-Math.exp(-Math.max(0,weightedTotal)/SATURATION));
+        double blended=COVERAGE_WEIGHT*coverage+(1-COVERAGE_WEIGHT)*frequency;
+        return Math.min(MAX_SCORE,Math.round(blended*10)/10.0);
     }
 
     /** Same query-term coverage as BraveResultMapper: share of query tokens present in the text. */

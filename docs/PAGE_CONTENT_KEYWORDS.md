@@ -1,50 +1,57 @@
-# 整頁關鍵字 K 與 Tavily 原始名次
+# Tavily 整頁模式：一致的關鍵字權重與原始名次
 
-對照 DEMO_STAGES.md 第 1、3 階段。本分支只做離線驗證；真實延遲與 credits 留待 page-source、page-content-keywords、verify-same-title 都合併後的 A/tavily-live-report（Tavily 總上限 100 credits、AI 30）。沒有實測資料可填時不假稱已完成。
+## 模式與資料契約
 
-## 啟用與資料流
+`search.web.tavily.include-raw-content`／`TAVILY_INCLUDE_RAW_CONTENT` 預設 false。關閉時保留原標題＋摘要 coverage K、沒有 keywordEvidence，Brave／本地分數也不變。
 
-`search.web.tavily.include-raw-content`（環境變數 `TAVILY_INCLUDE_RAW_CONTENT`）預設 false；開啟後，同一個 basic Search 請求送 include_raw_content=true。使用 Search 回傳的 raw_content，**不另送 Extract／Map**。
+開啟時，同一次搜尋中**所有 Tavily 結果**都走下列公式，包括沒有 raw_content 的頁面。缺少／null／空白／非字串 raw_content 只代表 bodyMatches=0，仍計算標題與摘要次數，**不回退到 coverage=100 的舊分數**。因此沒有內文的頁面不會因走不同公式而獲得優勢。PageContent 在缺內文時仍為 null；keywordEvidence 在開啟模式一律提供，bodyMatches=0 也可能表示內文存在但沒有關鍵字。
 
-離線示範可選 `--search.web.provider=tavily-fixture --search.web.tavily.include-raw-content=true --ai.provider=none --metadata.tmdb.enabled=false`。fixture 的 raw_content 為 [假資料]，沒有真實內文或網址。
+同一個 basic Search 請求取 raw_content，不另送 Extract／Map。內文只在 Java 的 SearchResult.pageContent() 傳給 B；不序列化整頁內文到 API。API 保留計數證據與原始名次，前端由 D 處理。
 
-內文放在 `SearchResult.pageContent()`（共用 sources.PageContent），供 B 在 Java 層使用。為避免每次 API 搜尋送出整頁文字，這個欄位不作 JSON 序列化；API 提供 keywordEvidence 的次數與加權總和，供 D 呈現解釋。缺少／null／空白／非字串內文，或設定關閉時，完全退回原本標題＋摘要的 query-term coverage K；不是把 K 設 0。
+## 公式、常數與理由（A/keyword-weight）
 
-## K 常數與算法
-
-常數定義在 `ranking.KeywordFrequency`：TITLE_WEIGHT=5、SNIPPET_WEIGHT=3、BODY_WEIGHT=1、MAX_SCORE=100、**BODY_SHARE=0.5**、**SATURATION=20**。
+常數位於 ranking.KeywordFrequency：TITLE_WEIGHT=5、SNIPPET_WEIGHT=3、BODY_WEIGHT=1、COVERAGE_WEIGHT=0.75、SATURATION=20、MAX_SCORE=100。
 
 ```
-coverage      = 原本的標題＋摘要 query-term coverage K（0～100，與 Brave／本地結果同一算法）
-weightedTotal = 5 × titleMatches + 3 × snippetMatches + 1 × bodyMatches
-K = coverage + (100 − coverage) × 0.5 × (1 − e^(−weightedTotal / 20))   （四捨五入到小數 1 位）
+coverage = 舊算法的標題＋摘要 query-term coverage，0..100
+W = 5 × titleMatches + 3 × snippetMatches + 1 × bodyMatches
+frequency = 100 × (1 − exp(−W / 20))
+K = 0.75 × coverage + 0.25 × frequency       （四捨五入到小數 1 位）
 Score = 0.45K + 0.30M + 0.15S + 0.10F
 ```
 
-### 為什麼這樣換算（2026-12-03 A/keyword-scale）
+- a=0.75：coverage 為主要訊號，頻次固定占 25%，不再只填 coverage 剩餘空間；coverage=100 時仍可依 W 拉開 K。完整 coverage 的最低 K=75，半 coverage 即使重複再多也最多 62.5，維持完整命中優先。
+- S=20：W=20 時取得頻次部分約 63%、W=60 約 95%；避免長文／重複字詞無限制加分。這是初始設計，不聲稱經人工品質評估校準。
+- 同 coverage 的 W 增加時，數學公式嚴格遞增；顯示保留一位小數，極接近飽和時可能同分。M/S/F 與四因素權重、補救門檻 45 不變；不用 Tavily 的 answer 或 score。
+- 計數沿用 NFKC、大小寫正規化、查詢詞去重與 Latin 完整詞界；CJK 計完整查詢詞的非重疊次數，不重複加 bigram。keywordEvidence 保留真實次數及 W，不把加權總和冒充出現次數。
 
-第一版直接用 `K = min(100, weightedTotal)`：標題出現 1 次只有 5 分，而原本的 coverage K 是 100。開啟 include-raw-content 後，Tavily 結果的 K 大幅低於 Brave／本地結果，總分也大量掉到補救門檻 45 以下，三種來源不在同一個尺度。
+#62 的舊公式 `coverage + (100−coverage)×0.5×(1−exp(−W/20))` 在 coverage=100 時必為 100，#63 已觀察到內文次數無法影響這些頁面的 K；本次改為兩部分固定加權。
 
-改成以 coverage 當底分、出現次數做飽和加分：
+## #63 Breaking Bad 前五筆 W 的離線換算
 
-- **底分＝coverage**：開啟整頁文字的分數一定 ≥ 關閉時；只有標題命中的結果不會低於原本算法。Tavily、Brave、本地結果的 K 回到同一尺度。
-- **加分只填剩餘空間的一半（BODY_SHARE=0.5）**：例如兩詞查詢只命中一詞（coverage 50），整頁文字再多也最多 75，仍低於兩詞都在標題的 100；整頁次數只能把同一層級的結果拉開，不能壓過「查詢詞真的出現在標題／摘要」。只有內文命中（coverage 0）最多 50。
-- **飽和（SATURATION=20）**：加權次數 20 時取得約 63% 加分、60 時約 95%，避免長文單純因為字數多而一直加分；次數遞增時 K 單調不減。
-- 這兩個常數是初始設計，沒有聲稱經真實品質評估校準；校準留待 A/tavily-live-report 與 D 的評估。
+來源：[2026-12-03 實測報告](../notes/stage-reports/2026-12-03-tavily-raw-content-live.md)。只使用報告已公開的數字作公式運算，**沒有重新連線實測**。這五列 coverage 都為 100。
 
-例如查詢 dark，標題出現 2 次、摘要 1 次、內文 3 次：coverage=100，K=100（weightedTotal=16 仍保留在 keywordEvidence）。查詢 dark season，標題只有 dark（coverage 50），加權次數 20：K=50+50×0.5×(1−e^−1)=65.8。
+| #63 原重排名次 | 實際 W | #62 K | 新 K | 新 K 對總分的貢獻（0.45K） | 僅依新 K 排名 |
+|---|---:|---:|---:|---:|---:|
+| 1 | 50 | 100 | 97.9 | 44.055 | 2 |
+| 2 | 103 | 100 | 99.9 | 44.955 | 1 |
+| 3 | 26 | 100 | 93.2 | 41.940 | 4 |
+| 4 | 10 | 100 | 84.8 | 38.160 | 5 |
+| 5 | 30 | 100 | 94.4 | 42.480 | 3 |
 
-計數前做 NFKC 與大小寫正規化；查詢取不重複的文字／數字詞，分開 Latin、CJK 與其他字母腳本。Latin／數字詞須有完整詞邊界（dark 不計入 darkness），CJK 用完整查詢詞的非重疊出現次數，不另加 bigram 次數；沒有斷詞模型或詞幹推論。keywordEvidence 保留真實 titleMatches／snippetMatches／bodyMatches／weightedTotal，方便審查。
+右欄只比較 K；正式總排序還受原本 M/S/F 影響，不能把這張換算表當作新一輪網站排名實測。
 
-## 原始順序交給 D 的欄位
+## 對補救門檻 45 的影響
 
-- `results[].result.originalRank`：Tavily results[] 的 1-based 原始位置，無效頁略過後保留缺號，不重編名次。
-- `results[].result.originalQuery`：該次 Tavily 請求的正規化查詢。**每份搜尋回應各有自己的原始排名**，擴展詞／AI 候選的第 1 名不是原查詢的第 1 名。D 必須按 originalQuery 分組展示，不能直接把所有 originalRank 當同一份原始全域榜單。
-- 去重保留最高專案分數的那筆及其原始名次／查詢；快取與分類切換保留這些欄位。不是重新計算一份 provider rank。
-- Brave／本地資料沒有 Tavily 原始名次，欄位為 null，不猜造。
+- coverage=100、W=5：frequency≈22.12，新 K=80.5。若是一詞完整標題命中，M=100，即使 S=0、F=0，總分 `0.45×80.5+0.30×100=66.225`，仍通過 45；有離線回歸測試固定此案例。
+- 只有 K 不保證通過：同樣 K=80.5，若 M=S=F=0，總分只有 36.225，不通過。不能宣稱所有 coverage=100 的頁面都必然過門檻。
+- 部分命中例：coverage=50、W=5，K=43.0；M=50、S=70、F=0 時總分 44.85，低於 45，可能因此進補救。這是新權重的實際取捨，不偷偷降低門檻或補滿結果。
+- 只有內文命中時 coverage=0，K 最多 25，避免靠重複詞把沒有標題／摘要關聯的頁面推到高分。
 
-## 與其他 PR 的關係
+## 原始名次與離線示範
 
-本分支從 main 獨立開出。若 A/page-source 尚未合併，本分支只帶入與該 PR **逐位元相同的 PageContent record**，不帶入 PageSource 實作、設定或其測試，避免疊分支；先合併介面 PR 後，這個共用檔案的差異自然消失。
+`result.originalRank` 是 Tavily results[] 的 1-based 位置，略過無效頁後仍保留缺號；`originalQuery` 區分原查詢／擴展詞／AI 候選。D 要按 originalQuery 分組，不能把不同回應的第 1 名混成單一榜單。去重保留勝出版本的名次與證據，快取與分類切換保留欄位；本地與 Brave 的名次為 null。
 
-自動測試均使用 fake transport、.example fixture 或 loopback 假 Search API；沒有真實 Tavily、AI 或 TMDB 呼叫。原始名次與分數證據的前端呈現由 D 後續處理。
+離線示範：`--search.web.provider=tavily-fixture --search.web.tavily.include-raw-content=true --ai.provider=none --metadata.tmdb.enabled=false`。fixture 使用 .example 與 [假資料]。
+
+本次自動測試只用假資料與 loopback，沒有任何真實 Tavily／Gemini／TMDB 呼叫。包含 coverage=100 的 W 單調案例、缺內文同公式、開關隔離、原始名次保留、真實 W 離線換算與門檻 45。

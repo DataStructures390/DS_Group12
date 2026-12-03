@@ -15,17 +15,19 @@ class TavilyPageKeywordsTest {
     @Test void fullTextTravelsAsPageContentAndOnlyChangesK() {
         var old=new TavilyResultMapper(clock).map(json("\"dark dark dark\""),"dark","TAVILY").get(0);
         var row=new TavilyResultMapper(clock,true).map(json("\"dark dark dark\""),"dark","TAVILY").get(0);
-        // Coverage is the floor: page text adds evidence but never lowers K below the title+snippet K.
-        assertEquals(100,row.keywordRelevance()); assertEquals(100,old.keywordRelevance());
+        // Enabled mode uses its own uniform formula; disabled mode keeps the old coverage.
+        assertEquals(88.8,row.keywordRelevance()); assertEquals(100,old.keywordRelevance());
         assertEquals(old.seriesRelevance(),row.seriesRelevance()); assertEquals(old.sourceRelevance(),row.sourceRelevance());
         assertEquals(old.freshness(),row.freshness()); assertEquals("dark dark dark",row.pageContent().text());
         assertEquals(3,row.keywordEvidence().bodyMatches()); assertEquals(1,row.originalRank()); assertEquals("dark",row.originalQuery());
     }
-    @Test void disabledMissingNullBlankOrWrongTypeBodyFallsBackExactly() {
+    @Test void missingNullBlankOrWrongTypeBodyCountsAsZeroWithoutChangingDisabledMode() {
         for (String raw:List.of("null","\"\"","\"   \"","{}")) {
             var a=new TavilyResultMapper(clock).map(json(raw),"dark","TAVILY").get(0);
             var b=new TavilyResultMapper(clock,true).map(json(raw),"dark","TAVILY").get(0);
-            assertEquals(a,b); assertNull(b.pageContent()); assertNull(b.keywordEvidence());
+            assertEquals(100,a.keywordRelevance()); assertNull(a.keywordEvidence());
+            assertEquals(86.9,b.keywordRelevance()); assertNull(b.pageContent());
+            assertEquals(0,b.keywordEvidence().bodyMatches()); assertEquals(13,b.keywordEvidence().weightedTotal());
         }
         var off=new TavilyResultMapper(clock,false).map(json("\"dark\""),"dark","TAVILY").get(0);
         assertNull(off.pageContent()); assertEquals(100,off.keywordRelevance());
