@@ -97,6 +97,19 @@ A 提供的資料來源（分支 `A/tmdb-translations`、`A/tmdb-person-source`�
 
 ---
 
+## 必做：從排名前幾名的網頁找相關關鍵字（demo 第 4 階段，分支 `B/related-keywords`）
+
+2026-12-03 新增：老師 12/17 demo 投影片第 4 階段「Derive relative keywords by top-ranked web sites」。詳見 `docs/DEMO_STAGES.md`。
+
+1. 在 `query/` 新增 `RelatedKeywordDeriver`：輸入排名前 5–10 名結果的 `PageContent` 文字（A 的 `PageSource`／搜尋結果提供；沒有整頁文字時用摘要）。
+2. 斷詞：英文用空白與標點；中文用 2–3 字的 n-gram（或其他不需外部服務的方法，寫清楚理由）；日文、韓文同理。
+3. 用 HashMap 計算每個詞出現在幾個網頁（文件頻率）與總次數；扣除停用詞（清單放 `src/main/resources/data/stopwords/`，附來源）、查詢詞本身與該劇各語言劇名。
+4. 用 PriorityQueue 取前 5–8 個，回傳詞與依據（出現在幾個網頁）。
+5. 測試用假網頁文字（標「[假資料]」），不連網路。
+6. 接進搜尋回應與介面時開 Issue 給 A（`shared-change`），介面顯示由 D 做。
+
+**驗收（12/10 開 PR）**：假資料下輸出穩定、停用詞與劇名被排除、空輸入回傳空清單；報告段落說明演算法與限制（n-gram 會出現無意義片段）。
+
 ## 第 2 階段
 
 - 和 D 一起建立 5 筆演員查詢測試案例（台、韓、美各至少一位），附預期影集與 TMDB 依據。

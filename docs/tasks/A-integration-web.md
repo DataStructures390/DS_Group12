@@ -103,6 +103,21 @@ B 要做「搜尋演員名字，列出他演過的影集」。TMDB 程式與金�
 
 ---
 
+## 第 3 階段：12/17 Demo 六階段（2026-12-03 新增，對照 `docs/DEMO_STAGES.md`）
+
+### `A/page-source`（12/05 前合併，B、C 依賴）
+1. 新增 `sources/PageSource`、`PageContent`、`FixturePageSource`（假資料檔 `fixtures/page-source-fixture.json`）、`TavilyPageSource`（Extract／Map）。
+2. 設定 `search.page.provider=none|fixture|tavily-live`（預設 `none`）與 `search.page.tavily.max-credits`（預設 60）；超過上限停用並回傳原因，不重試。
+3. 測試只用假實作與假伺服器，不連網路。
+
+### `A/page-content-keywords`（第 1 階段，12/08 前）
+1. Tavily 搜尋加 `include_raw_content`，把整頁文字放進結果（不另外抓網頁）。
+2. K 分數改成：查詢關鍵字在標題、摘要、整頁文字中的出現次數乘上各自權重（權重寫成常數並在文件說明）；沒有整頁文字時退回原本算法。
+3. 在自己電腦實測 10 個查詢的延遲與 credits，寫進 `docs/DEMO_STAGES.md`。
+
+### 第 3 階段展示
+- 回應加上 Tavily 原始名次欄位，讓介面能並列「原始順序」與「重排後順序」（介面由 D 做）。
+
 ## 第 2 階段：整合與展示
 
 - 依 `CONTRIBUTING.md` 第 10 節審核並合併 B、C、D 的 PR。
