@@ -27,6 +27,8 @@ public final class ResultVerifier {
             originals.putIfAbsent(id,title);
         }
         private final Map<Long,Integer> years=new HashMap<>();
+        private final Map<Long,String> countries=new HashMap<>();
+        public String country(long id) { return countries.getOrDefault(id,""); }
         /** First-air year of a series, from TMDB metadata only. */
         public void addYear(long id,int year) { if(year>=1900 && year<=2100) years.putIfAbsent(id,year); }
         public OptionalInt year(long id) { var y=years.get(id); return y==null ? OptionalInt.empty() : OptionalInt.of(y); }
@@ -53,7 +55,7 @@ public final class ResultVerifier {
             if(popular.isPresent()) {
                 var store=new PopularCatalogStore(Path.of(database),500,false,Clock.systemUTC());
                 var snapshot=store.snapshot();
-                snapshot.series().forEach(s -> c.add(s.id(),s.originalTitle()));
+                snapshot.series().forEach(s -> { c.add(s.id(),s.originalTitle()); c.countries.put(s.id(),s.originCountry()); });
                 snapshot.aliases().forEach(a -> c.add(a.alias().seriesId(),a.alias().title()));
                 store.entries().forEach(e -> c.add(e.id(),e.displayTitle()));
                 PopularTranslationStore.load(store).forEach(t -> c.add(t.seriesId(),t.title()));
@@ -64,7 +66,7 @@ public final class ResultVerifier {
                 var identities=mapper.readTree(stream).path("identities");
                 var entries=CuratedCatalog.load().series();
                 for(var identity:identities) for(var e:entries) if(e.id()==identity.path("localSeriesId").asLong()) {
-                    long id=identity.path("tmdbId").asLong(); c.add(id,e.originalTitle());
+                    long id=identity.path("tmdbId").asLong(); c.add(id,e.originalTitle()); c.countries.put(id,e.country());
                     e.aliases().forEach(a -> c.add(id,a.title()));
                 }
             }
@@ -76,6 +78,7 @@ public final class ResultVerifier {
     private final TmdbClient tmdb;
     private final Map<String,Optional<Series>> resolved=new ConcurrentHashMap<>();
     private final Map<Long,Set<String>> extraNames=new ConcurrentHashMap<>();
+    private final Map<String,Set<Long>> extraOwners=new ConcurrentHashMap<>();
     private final Map<Long,Integer> extraYears=new ConcurrentHashMap<>();
     private final Queue<String> pending=new java.util.concurrent.ConcurrentLinkedQueue<>();
 
@@ -105,7 +108,10 @@ public final class ResultVerifier {
     private static final Pattern YEAR=Pattern.compile("(?<!\\d)(19\\d{2}|20\\d{2})(?!\\d)");
 
     public void addIdentity(long id,String name) {
-        if(name!=null && !name.isBlank()) extraNames.computeIfAbsent(id,k -> ConcurrentHashMap.newKeySet()).add(name);
+        if(name!=null && !name.isBlank()) {
+            extraNames.computeIfAbsent(id,k -> ConcurrentHashMap.newKeySet()).add(name);
+            extraOwners.computeIfAbsent(normalize(name),k -> ConcurrentHashMap.newKeySet()).add(id);
+        }
     }
     /** Same as addIdentity(id,name) plus a TMDB first-air date (yyyy-MM-dd); a blank date adds no year. */
     public void addIdentity(long id,String name,String firstAirDate) {
@@ -166,7 +172,7 @@ public final class ResultVerifier {
             return years.contains(expectedYear.getAsInt()) ? new Decision(Verdict.PASS,"首播年份相符")
                 : reject("首播年份不符（網頁 "+years+"，預期 "+expectedYear.getAsInt()+"）");
         }
-        boolean shared=matched.stream().anyMatch(n -> { var owners=catalog.ids(n); return owners.size()>1 || (!owners.isEmpty() && !owners.contains(id)); });
+        boolean shared=matched.stream().anyMatch(n -> { var owners=new HashSet<>(catalog.ids(n)); owners.addAll(extraOwners.getOrDefault(n,Set.of())); return owners.size()>1 || (!owners.isEmpty() && !owners.contains(id)); });
         if(shared) return pending(years.isEmpty() ? "同名作品，網頁沒有首播年份或 TV ID 可區別"
             : "同名作品，缺少可比對的首播年份",host);
         return new Decision(Verdict.PASS,"劇名相符");
