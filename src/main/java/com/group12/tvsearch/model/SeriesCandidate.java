@@ -3,7 +3,7 @@ package com.group12.tvsearch.model;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Objects;
 
-/** Exact-title TMDB search candidate; scope is checked by ID only after an unambiguous choice. */
+/** Exact-title TMDB search candidate; external scope is checked by ID before presenting choices. */
 public record SeriesCandidate(long tvId,String title,String originalTitle,String originCountry,String firstAirDate) {
     public SeriesCandidate {
         if(tvId<=0 || title==null || title.isBlank()) throw new IllegalArgumentException("影集候選無效。");

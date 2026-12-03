@@ -26,23 +26,33 @@ final class SeriesChoices {
                 catalog.year(id).isPresent()?Integer.toString(catalog.year(id).getAsInt()):""));
             found=new TmdbClient.Candidates(choices,true);
         } else found=tmdb.seriesCandidates(base);
+        // Search rows are names, not scope evidence. Check every external candidate BEFORE
+        // deciding ambiguity; an animation/reality title must not block actor/AI recovery.
+        var eligible=new ArrayList<SeriesCandidate>();
+        var identities=new HashMap<Long,Series>();
+        for(var c:found.items()) {
+            var identity=local?Optional.of(new Series(c.tvId(),c.originalTitle(),c.originCountry(),"tmdb:tv:"+c.tvId()))
+                :tmdb.resolveSeriesById(c.tvId());
+            if(identity.isEmpty()) continue;
+            checkIdentity(c,identity.get());
+            eligible.add(c); identities.put(c.tvId(),identity.get());
+        }
         var matches=new ArrayList<SeriesCandidate>();
-        for(var c:found.items()) if((year==null || year.equals(c.year()))
+        for(var c:eligible) if((year==null || year.equals(c.year()))
                 && (country==null || Arrays.asList(c.originCountry().split(",")).contains(country.toUpperCase(Locale.ROOT)))) matches.add(c);
-        if(found.items().isEmpty() && found.complete()) return new Selection(base,List.of(),null,null,false);
-        if(matches.size()!=1 || !found.complete()) return new Selection(base,found.items(),null,null,true);
+        if(eligible.isEmpty()) return new Selection(base,List.of(),null,null,false);
+        if(matches.size()!=1 || !found.complete()) return new Selection(base,List.copyOf(eligible),null,null,true);
         var choice=matches.get(0);
-        var verified=local?Optional.of(new Series(choice.tvId(),choice.originalTitle(),choice.originCountry(),"tmdb:tv:"+choice.tvId()))
-            :tmdb.resolveSeriesById(choice.tvId());
-        if(verified.isEmpty()) return new Selection(base,List.of(),null,null,false);
+        return new Selection(base,List.copyOf(eligible),choice,identities.get(choice.tvId()),false);
+    }
+    private static void checkIdentity(SeriesCandidate choice,Series verified) {
         var processor=new QueryProcessor();
-        if(verified.get().id()!=choice.tvId()
-                || !(processor.normalize(verified.get().originalTitle()).equals(processor.normalize(choice.originalTitle()))
-                    || processor.normalize(verified.get().originalTitle()).equals(processor.normalize(choice.title())))
-                || (!choice.originCountry().isBlank() && !new HashSet<>(Arrays.asList(verified.get().originCountry().split(",")))
+        if(verified.id()!=choice.tvId()
+                || !(processor.normalize(verified.originalTitle()).equals(processor.normalize(choice.originalTitle()))
+                    || processor.normalize(verified.originalTitle()).equals(processor.normalize(choice.title())))
+                || (!choice.originCountry().isBlank() && !new HashSet<>(Arrays.asList(verified.originCountry().split(",")))
                     .containsAll(Arrays.asList(choice.originCountry().split(",")))))
             throw new TmdbAccessException(TmdbAccessException.Reason.ID_MISMATCH);
-        return new Selection(base,found.items(),choice,verified.get(),false);
     }
     static String message(Selection result) {
         return "找到多部同名影集或候選尚未完整，請補國家或年份後再搜尋："

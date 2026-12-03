@@ -70,3 +70,52 @@ record PageContent(String url, String title, String text) {}
 ## 第 1／3 階段程式交接（A/page-content-keywords，待 PR 合併）
 
 整頁 K 常數、回退行為、originalRank／originalQuery 與 API 次數證據見 [PAGE_CONTENT_KEYWORDS.md](PAGE_CONTENT_KEYWORDS.md)。本分支完成離線驗證；真實延遲／credits 尚未測，依 A 最新順序延至三項 PR 合併後統一執行，不提前填測值。
+
+
+## Demo 腳本草稿（以已合併 #64／#65 為基準）
+
+本節取代上方早期「待合併」的第 1／3 階段說明；是操作草稿，沒有在本次呼叫真實服務或補寫實測數字。第 1 階段整頁 K 與第 3 階段原始名次欄位已存在；網站樹、相關關鍵字、手機驗收仍依下表等待負責人的 PR。不把規劃中的按鈕或 API 當成已完成。
+
+### 共用啟動參數（先用離線假資料彩排）
+
+在 repo 根目錄的 PowerShell 執行；JDK 17 以上。資料庫放 repo 外。此組參數明確關閉 TMDB 與 AI，網頁／PageSource 都使用 fixture，即使電腦已有金鑰也不呼叫真實服務。
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\tvsearch-data" | Out-Null
+$env:SEARCH_COLLECTION = 'curated'
+$env:CURATED_DATABASE = "$env:USERPROFILE\tvsearch-data\demo-curated.sqlite"
+$env:LOCAL_DEMO_ENABLED = 'false'
+$env:WEB_SEARCH_PROVIDER = 'tavily-fixture'
+$env:TAVILY_INCLUDE_RAW_CONTENT = 'true'
+$env:PAGE_SOURCE_PROVIDER = 'fixture'
+$env:TMDB_ENABLED = 'false'
+$env:AI_PROVIDER = 'none'
+.\mvnw.cmd spring-boot:run
+```
+
+開 `http://localhost:8080`，另開瀏覽器開發者工具的 Network → `/api/search` → Preview。以下六步的「共用參數」均包含 `TAVILY_INCLUDE_RAW_CONTENT=true`。API 是既有回應，不需另外下載網頁；完整內文 `pageContent` 不會序列化給瀏覽器。
+
+若日後 A 另行授權真實 demo，才將 `WEB_SEARCH_PROVIDER=tavily-live`、`SEARCH_COLLECTION=popular`、`POPULAR_DATABASE` 指到 repo 外既有且有效的熱門資料庫、`TMDB_ENABLED=true`；需要 AI 補救才將 `AI_PROVIDER=gemini`。沿用程序環境中的金鑰，不貼值。保留 `TAVILY_INCLUDE_RAW_CONTENT=true`，`PAGE_SOURCE_PROVIDER=none` 直到 C／B 的整合 PR 完成。真實輸出會變動，不能承諾下列假資料頁或固定順序也存在於 live。
+
+### 六階段逐步操作
+
+| 階段 | 查詢／操作 | 啟動參數 | 畫面要指給老師看的內容 | 已存在的 API 欄位／目前界線 |
+| --- | --- | --- | --- | --- |
+| 1：以關鍵字排網頁 | 輸入 `Breaking Bad`；展開結果的分數說明，Network 看 `/api/search?q=Breaking%20Bad&limit=50` | 共用參數 | 指出本地與標 `[假資料]` 的 Tavily 頁面，找 Tavily 頁的 K／M／S／F；計數細節目前須看 API，未做逐欄 UI | `results[].result.keywordEvidence` 的 `titleMatches`／`snippetMatches`／`bodyMatches`／`weightedTotal`；`keywordRelevance` 是 K，`results[].score` 是總分。K=0.75×coverage＋0.25×100×(1−exp(−W/20))，W=5×標題＋3×摘要＋內文；缺內文算 0，不回舊公式。詳見 [公式文件](PAGE_CONTENT_KEYWORDS.md) |
+| 2：以關鍵字排網站 — **等 C／B 的 PR**（C 建網站樹，B 後續關鍵字共用頁面） | 保留 `Breaking Bad`；本階段只交代待整合，不操作不存在的「網站排名」按鈕 | 共用參數，`PAGE_SOURCE_PROVIDER=fixture` | 說明現在只有 PageSource 基礎；可指 [PageSource 文件](PAGE_SOURCE.md) 的 `https://drama.example/` 三層假網站、無子連結頁及取不到頁。網址是假資料，不在瀏覽器導航或爬取 | 只有 Java `PageSource.content`／`childLinks` 與 `PageContent(url,title,text)`，尚無公開網站樹／網站加總排名 API；本次不虛構欄位 |
+| 3：重排搜尋來源原始順序 | 同一個 `Breaking Bad` 回應，先依 `originalQuery` 分組，再比較 Tavily 原始名次與回傳陣列順序 | 共用參數 | 口頭說明「Tavily 代替 Google 提供原始候選，我們用四因素重排」；現有 UI 有分數，並排榜單尚未做，以 Network 示範 | `results[].result.originalRank` 是原始 results[] 的 1-based 名次；`originalQuery` 是該次來源查詢；`results[].score`／陣列順序是重排結果。本地名次為 null、去重後可能缺號；不同 originalQuery 的名次不可直接混成一張原始榜單 |
+| 4：從前幾名網站推相關詞 — **等 C／B 的 PR**（B 相關關鍵字，C 網站樹） | 輸入 `絕命毒師`，目前只能展示既有別名／結果；不宣稱產生了網頁統計相關詞 | 共用參數 | 指結果與來源標示，區分「已核對別名延伸」和仍待做的「從內文統計相關關鍵字」；沒有可點的相關詞區塊可展示 | `trace[].stage`／`trace[].query` 可辨識實際走過的 `ALIASES` 等階段；`keywordEvidence` 是查詢命中次數，不是相關詞清單。沒有已合併的相關關鍵字 API 欄位 |
+| 5：網站化 | 電腦瀏覽器搜尋 `Breaking Bad` → `絕命毒師` → `Squid Game`，切換「網友討論／影集資訊」等分類，重搜同一查詢 | 共用參數 | 展示搜尋框、分類、來源、可展開分數與流程說明；fixture 連結為 .example，不能當真實可開文章。重搜／分類可重用 5 分鐘快照 | `query`／`status`／`message`、`results[].result.source`／`url`／`category`、`trace[]`、`diagnostics.snapshotHit`／`webRequests`／`aiRequests`／`tmdbRequests`／`cacheHits`；命中快照時新增請求為 0 |
+| 6：手機化 — **等 D** | 瀏覽器切換 375px，搜尋 `Breaking Bad`，操作分類及分數說明 | 共用參數 | 目前有窄版排版；實際檢查水平捲軸、按鈕大小、長標題與流程說明。手機驗收與修正仍等 D，不宣稱已全部通過 | 同 `/api/search` 欄位；沒有手機專用 API，也沒有本次新增的手機截圖或驗收數字 |
+
+第 5 階段可另備兩組「已合併功能」說明；離線 fixture 沒有下列真實 metadata／AI 回應，不用空畫面假裝成功：
+
+- 同名影集：真實環境可查 `Your Honor`。多部候選時 `status=AMBIGUOUS`，`message` 列出選擇文字，`seriesCandidates[]` 提供 `tvId`、`title`、`originalTitle`、`year`、`originCountry`、`firstAirDate`、`selectionQuery`；將回應列出的 `selectionQuery` 貼回搜尋框。不要預設現場必有 2018／2020 兩筆，依實際資料顯示；現有 UI 顯示訊息，沒有專用選單。`/api/series` 資訊面板仍是獨立保守辨識流程。
+- 演員與補救：真實環境可查 `Bryan Cranston`，指 `actor.status`／`candidates`／`selectedPersonId`／`series` 與演出作品；查 `獄方`、`芒果` 時看 `trace` 與 `diagnostics.aiRequests`，有驗證成果才顯示 `aiCandidates[].label`／`results`，失敗就誠實顯示找不到。AI 上限每次搜尋 1 次，不能把候選文字當已驗證網址。純離線彩排以回歸測試證據說明，不承諾 fixture 提供演員或 AI。
+
+### 服務掛掉時的備案
+
+1. Tavily／TMDB／AI 不可用：停止應用，重套上方完整離線參數再啟動（`tavily-fixture`、`TMDB_ENABLED=false`、`AI_PROVIDER=none`、curated 資料庫、`PAGE_SOURCE_PROVIDER=fixture`）。只切 Tavily 不會順便關掉其他服務，所以必須一起設定；重啟亦清除記憶體快照。
+2. 保持 `TAVILY_INCLUDE_RAW_CONTENT=true`，仍能用 Breaking Bad 示範 K 的標題／摘要／內文次數與原始名次。當場說明是假資料／.example，不當成真實檢索或真實服務驗收。
+3. 網頁來源完全停用：`WEB_SEARCH_PROVIDER=none`、`PAGE_SOURCE_PROVIDER=none`，其餘沿用離線參數；展示 curated 本地結果與既有倒排索引，承認此時沒有 Tavily 重排／內文證據。
+4. 額度／逾時／未連接訊息照實保留，不重試洗掉錯誤，不臨時提高上限。`/api/collection.message` 可看來源與現有用量說明，單次新增請求看 `/api/search.diagnostics`；不展示金鑰、整頁文字或服務原始回應。既有 live 報告只當歷史佐證，不當現場即時結果。

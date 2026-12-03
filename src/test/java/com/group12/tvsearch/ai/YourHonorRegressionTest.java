@@ -19,6 +19,7 @@ class YourHonorRegressionTest {
     private volatile String overrideBody=null;
     private volatile int pages=1;
     private volatile int status=200;
+    private volatile String detailType="Scripted", detailGenre="Drama";
     private final AtomicInteger metadata=new AtomicInteger(), web=new AtomicInteger(), ai=new AtomicInteger();
     @BeforeEach void start() throws Exception {
         server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
@@ -35,8 +36,8 @@ class YourHonorRegressionTest {
         server.createContext("/tv/",e -> {
             metadata.incrementAndGet();
             long id=Long.parseLong(e.getRequestURI().getPath().substring(4));
-            String country=id==9002018?"KR":"US";
-            byte[] bytes=("{\"id\":"+id+",\"original_name\":\"Your Honor\",\"origin_country\":[\""+country+"\"],\"type\":\"Scripted\",\"genres\":[{\"name\":\"Drama\"}]}").getBytes(StandardCharsets.UTF_8);
+            String country=(id==9002018 || id==9002022)?"KR":"US";
+            byte[] bytes=("{\"id\":"+id+",\"original_name\":\"Your Honor\",\"origin_country\":[\""+country+"\"],\"type\":\""+detailType+"\",\"genres\":[{\"name\":\""+detailGenre+"\"}]}").getBytes(StandardCharsets.UTF_8);
             e.sendResponseHeaders(200,bytes.length);e.getResponseBody().write(bytes);e.close();
         });
         server.start();
@@ -55,11 +56,20 @@ class YourHonorRegressionTest {
             q -> { ai.incrementAndGet(); return new AiSuggestionOutcome(List.of("Your Honor"),null,true); },
             q -> List.of(),Optional.empty(),Optional.empty(),null,"unused",300,256,1,2,6,3,45,5,10,60);
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"Scripted,Animation", "Reality,Reality", "Talk Show,Talk", "Documentary,Documentary", "News,News", "Unknown,Drama"})
+    void actualTmdbScopeChecksRemoveAllNonDramaChoicesAndAllowAi(String type,String genre) throws Exception {
+        detailType=type; detailGenre=genre;
+        var response=integration().search("Your Honor",5,null,null);
+        assertNotEquals("AMBIGUOUS",response.status()); assertTrue(response.seriesCandidates().isEmpty());
+        assertEquals(1,ai.get()); assertEquals(1,response.diagnostics().aiRequests());
+        assertEquals(3,metadata.get());
+    }
     @Test void uncataloguedSameTitleShouldReturnAnAmbiguousChoiceInsteadOfAnEmptySearch() throws Exception {
         var response=integration().search("Your Honor",5,null,null);
         assertEquals("AMBIGUOUS",response.status());
         assertTrue(response.message().contains("2018")); assertTrue(response.message().contains("2020"));
-        assertEquals(1,metadata.get()); assertEquals(0,web.get()); assertEquals(0,ai.get());
+        assertEquals(3,metadata.get()); assertEquals(0,web.get()); assertEquals(0,ai.get());
     }
     @Test void missingCatalogIdentityIsRejectedBeforeAnySameTitlePendingRule() {
         var verifier=new ResultVerifier(new ResultVerifier.Catalog(),new NoOpTmdbClient());
@@ -75,24 +85,24 @@ class YourHonorRegressionTest {
         assertEquals("Your Honor (2020 US)",first.seriesCandidates().get(1).selectionQuery());
         var warm=service.search("Your Honor",5,null,null);
         assertTrue(warm.diagnostics().snapshotHit()); assertEquals(first.seriesCandidates(),warm.seriesCandidates());
-        assertEquals(1,metadata.get()); assertEquals(0,warm.diagnostics().tmdbRequests());
+        assertEquals(3,metadata.get()); assertEquals(0,warm.diagnostics().tmdbRequests());
     }
     @Test void choosingAYearAndCountryReturnsOnlyThatRemakeAndDoesNotCallAi() throws Exception {
         var service=integration(); var response=service.search("Your Honor (2020 US)",5,null,null);
         assertEquals("RESULTS",response.status()); assertEquals(1,response.results().size());
         assertTrue(response.results().get(0).result().url().endsWith("2020"));
-        assertEquals(2,metadata.get()); assertEquals(0,ai.get()); assertTrue(web.get()<=6);
+        assertEquals(3,metadata.get()); assertEquals(0,ai.get()); assertTrue(web.get()<=6);
     }
     @Test void wrongQualifierReturnsChoicesInsteadOfGuessing() throws Exception {
         var response=integration().search("Your Honor (2020 KR)",5,null,null);
         assertEquals("AMBIGUOUS",response.status()); assertEquals(2,response.seriesCandidates().size());
-        assertEquals(1,metadata.get()); assertEquals(0,web.get()); assertEquals(0,ai.get());
+        assertEquals(3,metadata.get()); assertEquals(0,web.get()); assertEquals(0,ai.get());
     }
     @Test void truncatedCandidateSearchNeverSelectsAWork() throws Exception {
         pages=2;
         var response=integration().search("Your Honor (2020 US)",5,null,null);
         assertEquals("AMBIGUOUS",response.status()); assertEquals(2,response.seriesCandidates().size());
-        assertEquals(1,metadata.get()); assertEquals(0,web.get());
+        assertEquals(3,metadata.get()); assertEquals(0,web.get());
     }
     @Test void upstreamFailureIsReportedWithoutRetryOrAiFallback() throws Exception {
         status=503;
@@ -149,7 +159,7 @@ class YourHonorRegressionTest {
             +"{\"id\":9002022,\"name\":\"Your Honor\",\"first_air_date\":\"2020-02-01\",\"origin_country\":[\"KR\"]}]}";
         var response=integration().search("Your Honor (2020)",5,null,null);
         assertEquals("AMBIGUOUS",response.status()); assertEquals(2,response.seriesCandidates().size());
-        assertEquals(1,metadata.get()); assertEquals(0,web.get());
+        assertEquals(3,metadata.get()); assertEquals(0,web.get());
     }
     @Test void aResolvedWrongIdCannotTurnAChoiceIntoVerifiedResults() {
         TmdbClient wrong=new TmdbClient() {
