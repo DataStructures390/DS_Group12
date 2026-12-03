@@ -89,5 +89,19 @@
   {"tmdbTvId": 2025, "language": "zh-Hant", "alias": "飛越比佛利", "source": "https://zh.wikipedia.org/zh-tw/飛越比佛利", "checkedAt": "2026-12-01", "status": "VERIFIED", "purpose": "GAP_FILL"},
   {"tmdbTvId": 4588, "language": "zh-Hant", "alias": "急診室的春天", "source": "https://zh.wikipedia.org/zh-tw/仁心仁術", "checkedAt": "2026-12-01", "status": "VERIFIED", "purpose": "GAP_FILL"},
   {"tmdbTvId": 4616, "language": "zh-Hant", "alias": "西娜公主", "source": "https://zh.wikipedia.org/zh-tw/齊娜武士公主", "checkedAt": "2026-12-01", "status": "VERIFIED", "purpose": "GAP_FILL"},
-  {"tmdbTvId": 2560, "language": "zh-Hant", "alias": "星際戰爭", "source": "https://zh.wikipedia.org/zh-tw/不明飞行物_(电视剧)", "checkedAt": "2026-12-01", "status": "VERIFIED", "purpose": "GAP_FILL"}
+  {"tmdbTvId": 2560, "language": "zh-Hant", "alias": "星際戰爭", "source": "https://zh.wikipedia.org/zh-tw/不明飞行物_(电视剧)", "checkedAt": "2026-12-01", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 13285, "language": "zh-Hant", "alias": "我是放牛班", "source": "https://zh.wikipedia.org/zh-tw/3年B組金八先生", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 41507, "language": "zh-Hant", "alias": "糸子的洋裝店", "source": "https://zh.wikipedia.org/zh-tw/康乃馨_(電視劇)", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 92993, "language": "zh-Hant", "alias": "夏空", "source": "https://zh.wikipedia.org/zh-tw/夏空", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 109360, "language": "zh-Hant", "alias": "歡呼", "source": "https://zh.wikipedia.org/zh-tw/歡呼", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 109360, "language": "zh-Hant", "alias": "加油！夫妻協奏曲", "source": "https://zh.wikipedia.org/zh-tw/歡呼", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 244462, "language": "zh-Hant", "alias": "如虎添翼", "source": "https://zh.wikipedia.org/zh-tw/如虎添翼", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 244462, "language": "zh-Hant", "alias": "女法官大人", "source": "https://zh.wikipedia.org/zh-tw/如虎添翼", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 275648, "language": "zh-Hant", "alias": "第一戰隊五獸者", "source": "https://zh.wikipedia.org/zh-tw/No.1戰隊五獸者", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 46067, "language": "zh-Hant", "alias": "幸福鐵板燒", "source": "https://zh.wikipedia.org/zh-tw/幸福鐵板燒", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 107261, "language": "zh-Hant", "alias": "醬油的女兒阿香", "source": "https://zh.wikipedia.org/zh-tw/醬油的女兒阿香", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 65321, "language": "zh-Hant", "alias": "阿政", "source": "https://zh.wikipedia.org/zh-tw/阿政", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 65321, "language": "zh-Hant", "alias": "阿政與愛莉", "source": "https://zh.wikipedia.org/zh-tw/阿政", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 74267, "language": "zh-Hant", "alias": "半邊藍天", "source": "https://zh.wikipedia.org/zh-tw/半邊藍天", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"},
+  {"tmdbTvId": 41541, "language": "zh-Hant", "alias": "陽子", "source": "https://zh.wikipedia.org/zh-tw/太陽公公", "checkedAt": "2026-12-03", "status": "VERIFIED", "purpose": "GAP_FILL"}
 ]
