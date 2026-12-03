@@ -1,5 +1,12 @@
 # 目前進度總覽
 
+## 2026-12-03：A/page-source 介面交付（本分支，待 PR 審查）
+
+- 已提供 PageSource／PageContent、none／fixture／Tavily Extract／Map 實作與預設 none 設定，交接見 [PAGE_SOURCE.md](PAGE_SOURCE.md)。
+- fixture 有 .example 三層小網站、取不到內容與無子連結頁；B／C 合併後可直接使用，不需要金鑰。
+- Extract／Map 只完成離線驗證；不接入搜尋或排名，不呼叫真實 Tavily。未合併前不宣稱 main 已交付。
+- 後續順序：整頁關鍵字分數與原始名次 → 同名作品嚴格驗證 → 三項合併後才做 Tavily 真實實測（上限 100 credits、AI 30）。
+
 ## 2026-12-03 更新：Demo 日期確定為 12/17
 
 - 老師投影片「Beat Google」列出 6 個階段，對照表、共用介面、Tavily 用量與時程見 `docs/DEMO_STAGES.md`。

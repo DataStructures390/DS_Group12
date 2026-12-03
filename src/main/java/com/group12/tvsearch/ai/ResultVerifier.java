@@ -26,9 +26,28 @@ public final class ResultVerifier {
             ids.computeIfAbsent(normalize(title),k -> new HashSet<>()).add(id);
             originals.putIfAbsent(id,title);
         }
+        private final Map<Long,Integer> years=new HashMap<>();
+        /** First-air year of a series, from TMDB metadata only. */
+        public void addYear(long id,int year) { if(year>=1900 && year<=2100) years.putIfAbsent(id,year); }
+        public OptionalInt year(long id) { var y=years.get(id); return y==null ? OptionalInt.empty() : OptionalInt.of(y); }
         public Set<Long> ids(String title) { return Set.copyOf(ids.getOrDefault(normalize(title),Set.of())); }
         public Set<String> names(long id) { return Set.copyOf(names.getOrDefault(id,Set.of())); }
         public String original(long id,String fallback) { return originals.getOrDefault(id,fallback); }
+        /** Read-only: first-air years already stored by the popular import (tmdb_basic). Missing table means no years. */
+        static void loadYears(Catalog c,String database) {
+            // Never let the JDBC driver create a new empty database file.
+            if(database==null || !java.nio.file.Files.isRegularFile(Path.of(database))) return;
+            try(var connection=java.sql.DriverManager.getConnection("jdbc:sqlite:"+Path.of(database).toAbsolutePath());
+                var statement=connection.createStatement();
+                var rows=statement.executeQuery("SELECT series_id, first_air_date FROM tmdb_basic WHERE first_air_date <> ''")) {
+                while(rows.next()) {
+                    String date=rows.getString(2);
+                    if(date!=null && date.matches("(19|20)\\d{2}-\\d{2}-\\d{2}")) c.addYear(rows.getLong(1),Integer.parseInt(date.substring(0,4)));
+                }
+            } catch(java.sql.SQLException e) {
+                // Older databases without tmdb_basic simply contribute no years.
+            }
+        }
         public static Catalog load(Optional<PopularSearchProvider> popular,String database) throws Exception {
             var c=new Catalog();
             if(popular.isPresent()) {
@@ -38,6 +57,7 @@ public final class ResultVerifier {
                 snapshot.aliases().forEach(a -> c.add(a.alias().seriesId(),a.alias().title()));
                 store.entries().forEach(e -> c.add(e.id(),e.displayTitle()));
                 PopularTranslationStore.load(store).forEach(t -> c.add(t.seriesId(),t.title()));
+                loadYears(c,database);
             }
             var mapper=new ObjectMapper();
             try(var stream=Catalog.class.getResourceAsStream("/data/curated-tmdb-identities.json")) {
@@ -56,14 +76,59 @@ public final class ResultVerifier {
     private final TmdbClient tmdb;
     private final Map<String,Optional<Series>> resolved=new ConcurrentHashMap<>();
     private final Map<Long,Set<String>> extraNames=new ConcurrentHashMap<>();
+    private final Map<Long,Integer> extraYears=new ConcurrentHashMap<>();
+    private final Queue<String> pending=new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /** PASS enters formal results; REJECT and PENDING do not. PENDING means "maybe, but no distinguishing evidence". */
+    public enum Verdict { PASS, REJECT, PENDING }
+    public record Decision(Verdict verdict,String reason) {}
+
+    static final int MAX_PENDING_REASONS=10;
+    /** Hosts whose pages are word definitions, never evidence for a TV identity. */
+    static final List<String> DICTIONARY_HOSTS=List.of("wiktionary.org","merriam-webster.com","dictionary.com",
+        "dictionary.cambridge.org","collinsdictionary.com","oxfordlearnersdictionaries.com","oed.com","thefreedictionary.com",
+        "vocabulary.com","ldoceonline.com","urbandictionary.com","moedict.tw","dict.revised.moe.edu.tw",
+        "dict.concised.moe.edu.tw","zdic.net","hanyu.baidu.com","dict.naver.com","kotobank.jp","weblio.jp","jisho.org",
+        "dictionary.goo.ne.jp","dict.youdao.com","dict.cn");
+    /** Encyclopedias: an article counts only when its title, snippet or URL marks it as a TV series. */
+    static final List<String> ENCYCLOPEDIA_HOSTS=List.of("wikipedia.org","wikiwand.com","baike.baidu.com",
+        "baike.sogou.com","baike.so.com","namu.wiki","britannica.com");
+    static final List<String> SERIES_MARKERS=List.of("tv series","television series","tv show","television show",
+        "miniseries","mini-series","limited series","web series","drama series","sitcom","tv_series","tv_program",
+        "電視劇","电视剧","影集","劇集","剧集","連續劇","连续剧","迷你劇","迷你剧","電視節目","电视节目","ドラマ","드라마");
+    /** Only years stated as the work's premiere; posting dates and review years are ignored on purpose. */
+    private static final Pattern PREMIERE_YEAR=Pattern.compile(
+        "(19\\d{2}|20\\d{2})\\s*年\\s*(?:首播|開播|开播)"
+        +"|首播(?:於|于|日期)?\\s*[:：]?\\s*(19\\d{2}|20\\d{2})"
+        +"|(?:premiered|first aired)\\s+(?:on\\s+|in\\s+)?(?:[a-z]+\\s+\\d{1,2},?\\s+)?(19\\d{2}|20\\d{2})"
+        +"|(19\\d{2}|20\\d{2})\\s+(?:[a-z]+\\s+){0,2}(?:tv|television|web)\\s+(?:series|show)");
+    private static final Pattern YEAR=Pattern.compile("(?<!\\d)(19\\d{2}|20\\d{2})(?!\\d)");
+
     public void addIdentity(long id,String name) {
         if(name!=null && !name.isBlank()) extraNames.computeIfAbsent(id,k -> ConcurrentHashMap.newKeySet()).add(name);
+    }
+    /** Same as addIdentity(id,name) plus a TMDB first-air date (yyyy-MM-dd); a blank date adds no year. */
+    public void addIdentity(long id,String name,String firstAirDate) {
+        addIdentity(id,name);
+        if(firstAirDate!=null && firstAirDate.matches("(19|20)\\d{2}(-\\d{2}-\\d{2})?"))
+            extraYears.putIfAbsent(id,Integer.parseInt(firstAirDate.substring(0,4)));
     }
     public ResultVerifier(Catalog catalog,TmdbClient tmdb) { this.catalog=catalog; this.tmdb=tmdb; }
     public Optional<Series> candidate(String name) {
         return resolved.computeIfAbsent(normalize(name),q -> tmdb.resolveSeries(name));
     }
+
+    /** C's boolean contract: only PASS is identity evidence. PENDING reasons are kept for diagnostics. */
     public boolean verify(VerificationQuery context,SearchResult row) {
+        return decide(context,row).verdict()==Verdict.PASS;
+    }
+
+    /** Pending reasons seen by this verifier, in order, without duplicates. */
+    public List<String> pendingReasons() {
+        return pending.stream().distinct().limit(MAX_PENDING_REASONS).toList();
+    }
+
+    public Decision decide(VerificationQuery context,SearchResult row) {
         Set<Long> expected=context.expectedTvId()==null ? catalog.ids(context.query()) : Set.of(context.expectedTvId());
         if(expected.isEmpty()) expected=catalog.ids(context.originalQuery());
         Optional<Series> live=Optional.empty();
@@ -71,27 +136,70 @@ public final class ResultVerifier {
             live=candidate(context.query());
             if(live.isPresent()) expected=Set.of(live.get().id());
         }
-        if(expected.size()!=1) return false;
+        String host=host(row.url());
+        if(expected.isEmpty()) return reject("沒有可對應的影集身分");
+        if(expected.size()>1) return pending("查詢對應多部同名作品，無法判斷是哪一部",host);
         long id=expected.iterator().next();
-        try {
-            var uri=URI.create(row.url());
-            String host=uri.getHost();
-            if(host!=null && (host.equalsIgnoreCase("www.themoviedb.org") || host.equalsIgnoreCase("themoviedb.org"))) {
-                if(uri.getPath().matches("/tv/[0-9]+(?:-[^/]*)?/?"))
-                    return uri.getPath().matches("/tv/"+id+"(?:-[^/]*)?/?");
-            }
-        } catch(IllegalArgumentException ignored) {}
+        if(host!=null && isHost(host,DICTIONARY_HOSTS)) return reject("字典詞條，不是影集頁面");
+        if(host!=null && (host.equals("www.themoviedb.org") || host.equals("themoviedb.org"))) {
+            String path=URI.create(row.url()).getPath();
+            if(path.matches("/tv/[0-9]+(?:-[^/]*)?/?"))
+                return path.matches("/tv/"+id+"(?:-[^/]*)?/?") ? new Decision(Verdict.PASS,"TMDB TV ID 相符")
+                    : reject("TMDB TV ID 不符");
+        }
         var names=new HashSet<>(catalog.names(id));
         names.addAll(extraNames.getOrDefault(id,Set.of()));
         live.ifPresent(s -> { names.add(s.originalTitle()); names.add(context.query()); });
         String text=normalize(row.title()+" "+Objects.toString(row.snippet(),""));
+        List<String> matched=new ArrayList<>();
         for(String name:names) {
             String normalized=normalize(name);
-            if(normalized.matches("[\\p{IsLatin}0-9 .'-]+")) {
-                if(Pattern.compile("(?<![\\p{L}\\p{N}])"+Pattern.quote(normalized)+"(?![\\p{L}\\p{N}])").matcher(text).find()) return true;
-            } else if(!normalized.isBlank() && text.contains(normalized)) return true;
+            if(!normalized.isBlank() && contains(text,normalized)) matched.add(normalized);
         }
-        return false;
+        if(matched.isEmpty()) return reject("標題與摘要沒有這部影集的名稱");
+        if(host!=null && isHost(host,ENCYCLOPEDIA_HOSTS)
+                && SERIES_MARKERS.stream().noneMatch(m -> text.contains(m) || row.url().toLowerCase(Locale.ROOT).contains(m)))
+            return reject("百科一般詞條，沒有影集標示");
+        Set<Integer> years=premiereYears(text,matched);
+        OptionalInt expectedYear=extraYears.containsKey(id) ? OptionalInt.of(extraYears.get(id)) : catalog.year(id);
+        if(expectedYear.isPresent() && !years.isEmpty()) {
+            return years.contains(expectedYear.getAsInt()) ? new Decision(Verdict.PASS,"首播年份相符")
+                : reject("首播年份不符（網頁 "+years+"，預期 "+expectedYear.getAsInt()+"）");
+        }
+        boolean shared=matched.stream().anyMatch(n -> { var owners=catalog.ids(n); return owners.size()>1 || (!owners.isEmpty() && !owners.contains(id)); });
+        if(shared) return pending(years.isEmpty() ? "同名作品，網頁沒有首播年份或 TV ID 可區別"
+            : "同名作品，缺少可比對的首播年份",host);
+        return new Decision(Verdict.PASS,"劇名相符");
+    }
+
+    /** Years written as this work's premiere: right after the title in parentheses, or an explicit premiere phrase. */
+    static Set<Integer> premiereYears(String text,List<String> names) {
+        Set<Integer> years=new TreeSet<>();
+        for(String name:names) {
+            var m=Pattern.compile(Pattern.quote(name)+"\\s*\\(([^()]{0,40})\\)").matcher(text);
+            while(m.find()) { var y=YEAR.matcher(m.group(1)); if(y.find()) years.add(Integer.parseInt(y.group(1))); }
+        }
+        var p=PREMIERE_YEAR.matcher(text);
+        while(p.find()) for(int g=1;g<=p.groupCount();g++) if(p.group(g)!=null) years.add(Integer.parseInt(p.group(g)));
+        return years;
+    }
+
+    private static boolean contains(String text,String name) {
+        if(name.matches("[\\p{IsLatin}0-9 .'-]+"))
+            return Pattern.compile("(?<![\\p{L}\\p{N}])"+Pattern.quote(name)+"(?![\\p{L}\\p{N}])").matcher(text).find();
+        return text.contains(name);
+    }
+    private static boolean isHost(String host,List<String> domains) {
+        return domains.stream().anyMatch(d -> host.equals(d) || host.endsWith("."+d));
+    }
+    private static String host(String url) {
+        try { var h=URI.create(url).getHost(); return h==null ? null : h.toLowerCase(Locale.ROOT); }
+        catch(IllegalArgumentException e) { return null; }
+    }
+    private static Decision reject(String reason) { return new Decision(Verdict.REJECT,reason); }
+    private Decision pending(String reason,String host) {
+        pending.add(reason+(host==null?"":"（"+host+"）"));
+        return new Decision(Verdict.PENDING,reason);
     }
     private static String normalize(String q) { return new QueryProcessor().normalize(q); }
 }
