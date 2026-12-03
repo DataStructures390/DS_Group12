@@ -16,6 +16,8 @@
 ---
 
 > [!NOTE]
+> **只想打開網站看看？** 照 [`docs/QUICKSTART.md`](docs/QUICKSTART.md) 一步一步做，不需要金鑰或付費。
+>
 > **組員與 AI 工具開始工作前必讀：** [`CONTRIBUTING.md`](CONTRIBUTING.md)（團隊規則）→ [`docs/STATUS.md`](docs/STATUS.md)（2026-11-30 進度）→ 自己代號的 [`docs/tasks/`](docs/tasks/) 任務檔。下方 2026-11-06 的說明為歷史紀錄。
 
 > [!IMPORTANT]
