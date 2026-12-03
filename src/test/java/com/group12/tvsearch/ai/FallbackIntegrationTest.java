@@ -101,6 +101,31 @@ class FallbackIntegrationTest {
         assertEquals("PROVIDER_ERROR",response.status()); assertTrue(response.message().contains("暫時無法查詢演員"));
         assertEquals(0,aiCalls.get());
     }
+    @Test void sameTitleWorkKeepsOnlyYearConfirmedPagesAndReportsPending() throws Exception {
+        // [假資料] actor whose only credit is The Office (TMDB 2316, US, first aired 2005); the bundled
+        // alias catalog also lists other series titled "The Office", so the title alone is ambiguous.
+        PersonCreditsSource source=new PersonCreditsSource() {
+            public List<PersonCandidate> searchPerson(String q) {
+                return q.equals("[假資料] Office Actor") ? List.of(new PersonCandidate(810001,"[假資料] Office Actor",List.of(),"Acting",10)) : List.of();
+            }
+            public List<TvCredit> tvCredits(long id) {
+                return List.of(new TvCredit(2316,"The Office","The Office",List.of(35),"2005-03-24","[假資料] Jim",20));
+            }
+        };
+        WebSearchClient web=(q,n) -> q.equals("the office") ? List.of(
+            new SearchResult("https://review.example/us","[假資料] The Office (2005) 心得","","TAVILY",ResultCategory.COMMUNITY_DISCUSSION,100,100,70,0),
+            new SearchResult("https://review.example/uk","[假資料] The Office (2001 TV series) 心得","","TAVILY",ResultCategory.COMMUNITY_DISCUSSION,100,100,70,0),
+            new SearchResult("https://review.example/unknown","[假資料] The Office 心得","","TAVILY",ResultCategory.COMMUNITY_DISCUSSION,100,100,70,0))
+            : List.of();
+        var response=integration(web,source,new NoOpAiSuggester()).search("[假資料] Office Actor",10,null,null);
+        var urls=response.results().stream().map(r -> r.result().url()).toList();
+        assertTrue(urls.contains("https://review.example/us"),urls.toString());
+        assertFalse(urls.contains("https://review.example/uk"));
+        assertFalse(urls.contains("https://review.example/unknown"));
+        assertTrue(response.trace().stream().anyMatch(t -> t.message().startsWith("待確認") && t.message().contains("review.example")),
+            response.trace().toString());
+        assertTrue(response.message().contains("待確認"));
+    }
     @Test void knownTitleNeverConsultsActorSource() throws Exception {
         PersonCreditsSource denied=new PersonCreditsSource() {
             public List<PersonCandidate> searchPerson(String q) { fail("known title must not search people"); return List.of(); }
