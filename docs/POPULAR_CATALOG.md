@@ -70,3 +70,15 @@ java -jar target/tvseries-search-0.1.0-SNAPSHOT.jar --search.collection=popular 
 - https://developer.themoviedb.org/reference/tv-series-popular-list
 - https://developer.themoviedb.org/reference/tv-series-details
 - https://developer.themoviedb.org/docs/rate-limiting
+
+## 依製作國家補抓（2026-12-03，Issue #45）
+
+全球熱門前 500 部有很多外國長青肥皂劇，台灣觀眾常看的韓、日、台、陸劇不一定在內。A 在 #45 同意補抓：
+
+- 用 `GET /discover/tv`（`with_origin_country`、依熱門度排序），韓 KR、日 JP、台 TW、陸 CN 各取熱門前 200 名通過範圍檢查的影集。
+- 已在全球 500 部或其他國家清單裡的真人劇算在 200 名內、不發請求，只匯入缺的；被範圍檢查剔除的不算。每國最多翻 30 頁，不足就照實回報實際部數。
+- 合計最多約 1,300 部（和全球清單重複越多越少），仍是有限數量的熱門影集。A 於 #45 確認在原本的用途範圍內：資料只存在執行者本機、不分享，保存期限不延長（仍以第一次匯入開始算六個月）。
+- 和全球清單存在同一個資料庫，但進度另外記錄；全球清單的匯入與續跑不受影響。
+- 操作步驟見 `docs/aliases/tmdb-titles-import.md`。
+
+官方技術參考：https://developer.themoviedb.org/reference/discover-tv
