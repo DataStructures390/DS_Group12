@@ -12,19 +12,29 @@
 
 ## K 常數與算法
 
-常數定義在 `ranking.KeywordFrequency`：TITLE_WEIGHT=5、SNIPPET_WEIGHT=3、BODY_WEIGHT=1、MAX_SCORE=100。
+常數定義在 `ranking.KeywordFrequency`：TITLE_WEIGHT=5、SNIPPET_WEIGHT=3、BODY_WEIGHT=1、MAX_SCORE=100、**BODY_SHARE=0.5**、**SATURATION=20**。
 
 ```
+coverage      = 原本的標題＋摘要 query-term coverage K（0～100，與 Brave／本地結果同一算法）
 weightedTotal = 5 × titleMatches + 3 × snippetMatches + 1 × bodyMatches
-K = min(100, weightedTotal)
+K = coverage + (100 − coverage) × 0.5 × (1 − e^(−weightedTotal / 20))   （四捨五入到小數 1 位）
 Score = 0.45K + 0.30M + 0.15S + 0.10F
 ```
 
-這組次數權重為初始設計，沒有聲稱經真實品質評估校準。M/S/F 定義及四因素權重不變，不使用 Tavily answer／score。
+### 為什麼這樣換算（2026-12-03 A/keyword-scale）
 
-計數前做 NFKC 與大小寫正規化；查詢取不重複的文字／數字詞，分開 Latin、CJK 與其他字母腳本。Latin／數字詞須有完整詞邊界（dark 不計入 darkness），CJK 用完整查詢詞的非重疊出現次數，不另加 bigram 次數；沒有斷詞模型或詞幹推論。每個欄位加總所有查詢詞的出現次數。
+第一版直接用 `K = min(100, weightedTotal)`：標題出現 1 次只有 5 分，而原本的 coverage K 是 100。開啟 include-raw-content 後，Tavily 結果的 K 大幅低於 Brave／本地結果，總分也大量掉到補救門檻 45 以下，三種來源不在同一個尺度。
 
-例如查詢 dark，標題出現 2 次、摘要 1 次、內文 3 次，K=5×2+3×1+1×3=16。K 到 100 時飽和，但 keywordEvidence 仍保留真實 titleMatches／snippetMatches／bodyMatches／weightedTotal，方便審查，不把超過 100 的總和改寫成出現 100 次。
+改成以 coverage 當底分、出現次數做飽和加分：
+
+- **底分＝coverage**：開啟整頁文字的分數一定 ≥ 關閉時；只有標題命中的結果不會低於原本算法。Tavily、Brave、本地結果的 K 回到同一尺度。
+- **加分只填剩餘空間的一半（BODY_SHARE=0.5）**：例如兩詞查詢只命中一詞（coverage 50），整頁文字再多也最多 75，仍低於兩詞都在標題的 100；整頁次數只能把同一層級的結果拉開，不能壓過「查詢詞真的出現在標題／摘要」。只有內文命中（coverage 0）最多 50。
+- **飽和（SATURATION=20）**：加權次數 20 時取得約 63% 加分、60 時約 95%，避免長文單純因為字數多而一直加分；次數遞增時 K 單調不減。
+- 這兩個常數是初始設計，沒有聲稱經真實品質評估校準；校準留待 A/tavily-live-report 與 D 的評估。
+
+例如查詢 dark，標題出現 2 次、摘要 1 次、內文 3 次：coverage=100，K=100（weightedTotal=16 仍保留在 keywordEvidence）。查詢 dark season，標題只有 dark（coverage 50），加權次數 20：K=50+50×0.5×(1−e^−1)=65.8。
+
+計數前做 NFKC 與大小寫正規化；查詢取不重複的文字／數字詞，分開 Latin、CJK 與其他字母腳本。Latin／數字詞須有完整詞邊界（dark 不計入 darkness），CJK 用完整查詢詞的非重疊出現次數，不另加 bigram 次數；沒有斷詞模型或詞幹推論。keywordEvidence 保留真實 titleMatches／snippetMatches／bodyMatches／weightedTotal，方便審查。
 
 ## 原始順序交給 D 的欄位
 

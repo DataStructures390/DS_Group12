@@ -15,7 +15,8 @@ class TavilyPageKeywordsTest {
     @Test void fullTextTravelsAsPageContentAndOnlyChangesK() {
         var old=new TavilyResultMapper(clock).map(json("\"dark dark dark\""),"dark","TAVILY").get(0);
         var row=new TavilyResultMapper(clock,true).map(json("\"dark dark dark\""),"dark","TAVILY").get(0);
-        assertEquals(16,row.keywordRelevance()); assertEquals(100,old.keywordRelevance());
+        // Coverage is the floor: page text adds evidence but never lowers K below the title+snippet K.
+        assertEquals(100,row.keywordRelevance()); assertEquals(100,old.keywordRelevance());
         assertEquals(old.seriesRelevance(),row.seriesRelevance()); assertEquals(old.sourceRelevance(),row.sourceRelevance());
         assertEquals(old.freshness(),row.freshness()); assertEquals("dark dark dark",row.pageContent().text());
         assertEquals(3,row.keywordEvidence().bodyMatches()); assertEquals(1,row.originalRank()); assertEquals("dark",row.originalQuery());
@@ -30,10 +31,11 @@ class TavilyPageKeywordsTest {
         assertNull(off.pageContent()); assertEquals(100,off.keywordRelevance());
     }
     @Test void originalRanksReferToUnfilteredResponseAndSurviveRankingAndDedup() {
+        // Titles avoid the query word so coverage is 0 and only the page-text bonus separates the duplicates.
         String response="{\"results\":[{\"url\":\"ftp://invalid.example/a\",\"title\":\"[假資料] dark\"},"
-            +"{\"url\":\"https://review.example/a\",\"title\":\"[假資料] dark\",\"raw_content\":\"dark\"},"
-            +"{\"url\":\"https://review.example/b\",\"title\":\"[假資料] dark\",\"raw_content\":\"dark dark dark dark\"},"
-            +"{\"url\":\"https://review.example/a#duplicate\",\"title\":\"[假資料] dark\",\"raw_content\":\"dark "+"dark ".repeat(40)+"\"}]}";
+            +"{\"url\":\"https://review.example/a\",\"title\":\"[假資料] review\",\"raw_content\":\"dark\"},"
+            +"{\"url\":\"https://review.example/b\",\"title\":\"[假資料] review\",\"raw_content\":\"dark dark dark dark\"},"
+            +"{\"url\":\"https://review.example/a#duplicate\",\"title\":\"[假資料] review\",\"raw_content\":\"dark "+"dark ".repeat(40)+"\"}]}";
         var mapped=new TavilyResultMapper(clock,true).map(response," DARK ","TAVILY");
         assertEquals(List.of(2,3,4),mapped.stream().map(SearchResult::originalRank).toList());
         var ranked=new RankingAlgorithm().rank(new ResultMerger().deduplicate(mapped),5);
