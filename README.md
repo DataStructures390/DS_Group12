@@ -344,3 +344,15 @@ The local index is now connected to the service/API and category UI on the featu
 ## Checked real-series collection (2026-11-04)
 
 An opt-in SQLite-backed mode now searches three real series across verified Traditional/Simplified Chinese, English, Japanese and Korean names. Results link to checked Wikipedia views with project-authored short notes; no article bodies are copied and no live search is implied. Full local clean verify passes 118 tests. See [collection runbook and source evidence](docs/CURATED_COLLECTION.md). Earlier Stage 0/1 descriptions above are historical; external provider coverage, live TMDB verification, retries/AI and final evaluation remain incomplete.
+
+## Tavily 搜尋（2026-12-03）
+
+網頁來源預設為 `tavily-live`，從環境變數讀取 `TAVILY_API_KEY`。不設定金鑰仍可啟動，搜尋會顯示未連接的原因並保留可用的本地結果。`.env.example` 僅列變數；程式不自動載入 `.env`。
+
+免金鑰離線展示可使用 `java -jar target/tvseries-search-0.1.0-SNAPSHOT.jar --search.web.provider=tavily-fixture --metadata.tmdb.enabled=false --ai.provider=none --search.collection=demo --search.local-demo.enabled=true`；Windows 的 JAR 路徑也可使用反斜線。先執行 Windows `.\mvnw.cmd clean package -DskipTests` 或 Unix `./mvnw clean package -DskipTests`。假資料標題含 `[假資料]`，網址使用保留的 `.example` 網域，不是真實網站。
+
+`WEB_SEARCH_PROVIDER` 可切換 `tavily-live`、`tavily-fixture`、`brave-live`、`brave-fixture`、`none`；Brave 仍讀 `BRAVE_SEARCH_API_KEY`。`none` 維持只查本地資料的行為。
+
+Tavily 僅呼叫 Search，固定 basic、不重試、不使用 answer 或供應商 score。PTT／Dcard 優先網域設定為 `TAVILY_INCLUDE_DOMAINS=ptt.cc,dcard.tw`，以 `prefer` 保留其他網站候選；不保證一定命中這兩站。結果依專案四因素公式去重排名。
+
+單次 client 搜尋最多 1 個 HTTP 請求；包含補救的完整使用者搜尋最多 6 個網頁請求。`TAVILY_MAX_CALLS` 預設每次啟動 30 次，冷查詢若每次用滿約可搜尋 5 次，若每次只用 1 次約 30 次。同查詢／分類切換沿用 `WEB_CACHE_SECONDS`（預設 300 秒）快取，不新增網頁請求；錯誤不快取。額度用完仍保留本地結果並提示「網頁搜尋額度已用完」。

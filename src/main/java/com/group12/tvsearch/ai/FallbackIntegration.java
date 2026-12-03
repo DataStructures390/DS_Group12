@@ -43,7 +43,7 @@ public final class FallbackIntegration {
             @Value("${search.fallback.max-searches:6}") int maxSearches,
             @Value("${search.fallback.required-results:3}") int required,
             @Value("${search.fallback.minimum-score:45}") double score,
-            @Value("${search.web.brave.timeout-seconds:5}") int webTimeout,
+            @Value("${search.web.timeout-seconds:${search.web.brave.timeout-seconds:5}}") int webTimeout,
             @Value("${ai.timeout-seconds:10}") int aiTimeout,
             @Value("${search.fallback.total-timeout-seconds:60}") int totalTimeout) throws Exception {
         this.web=web; this.tmdb=tmdb; this.people=people; this.actorRecognizer=actorRecognizer; this.actorFinder=actorFinder;
@@ -137,7 +137,7 @@ public final class FallbackIntegration {
         var candidates=outcome.aiCandidates().stream().map(c -> new AiCandidateResult(c.query(),c.label(),c.results(),
             actor.selectedPersonId()==null?"":c.participation().label())).toList();
         String message=outcome.message()+(problem.get()==null?"":" "+problem.get());
-        if(formal.stream().anyMatch(r -> r.source().startsWith("BRAVE"))) message+=" "+web.resultNotice();
+        if(formal.stream().anyMatch(r -> r.source().startsWith("BRAVE") || r.source().startsWith("TAVILY"))) message+=" "+web.resultNotice();
         else if(formal.isEmpty() && candidates.isEmpty() && problem.get()==null)
             message+=" "+(web.sampleQueries().isEmpty()?"本次未取得通過作品驗證的網頁。":web.emptyNotice());
         var traces=outcome.trace().stream().map(t -> t.stage()==Stage.AI_SUGGEST && aiCalls.get()==0

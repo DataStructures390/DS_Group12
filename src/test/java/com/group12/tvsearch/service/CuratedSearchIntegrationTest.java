@@ -17,7 +17,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(properties = {"search.collection=curated", "search.local-demo.enabled=false"})
+@SpringBootTest(properties = {"search.web.provider=none", "search.collection=curated", "search.local-demo.enabled=false"})
 @AutoConfigureMockMvc
 class CuratedSearchIntegrationTest {
     private static Path database;
