@@ -117,7 +117,9 @@ public final class FallbackIntegration {
                 if(found.status().equals("UNAVAILABLE") || found.status().equals("INVALID_SELECTION")) {
                     problem.set(found.message()); throw new IllegalStateException("演員資料無法使用。");
                 }
-                found.series().forEach(s -> { verifier.addIdentity(s.tmdbTvId(),s.name()); verifier.addIdentity(s.tmdbTvId(),s.originalName()); });
+                // The actor's credit carries TMDB's first-air date, which separates same-title works.
+                found.series().forEach(s -> { verifier.addIdentity(s.tmdbTvId(),s.name(),s.firstAirDate());
+                    verifier.addIdentity(s.tmdbTvId(),s.originalName(),s.firstAirDate()); });
             }
             return recognition;
         },term -> actors.matches(),
@@ -140,8 +142,12 @@ public final class FallbackIntegration {
         if(formal.stream().anyMatch(r -> r.source().startsWith("BRAVE") || r.source().startsWith("TAVILY"))) message+=" "+web.resultNotice();
         else if(formal.isEmpty() && candidates.isEmpty() && problem.get()==null)
             message+=" "+(web.sampleQueries().isEmpty()?"本次未取得通過作品驗證的網頁。":web.emptyNotice());
-        var traces=outcome.trace().stream().map(t -> t.stage()==Stage.AI_SUGGEST && aiCalls.get()==0
-            ? new Trace(t.stage(),t.query(),t.verifiedResults(),"未送出 AI 請求（未啟用、無金鑰或額度不足）。") : t).toList();
+        var traces=new ArrayList<>(outcome.trace().stream().map(t -> t.stage()==Stage.AI_SUGGEST && aiCalls.get()==0
+            ? new Trace(t.stage(),t.query(),t.verifiedResults(),"未送出 AI 請求（未啟用、無金鑰或額度不足）。") : t).toList());
+        // C's verification port is boolean, so pending (same title, no distinguishing evidence) is reported here.
+        var pendingReasons=verifier.pendingReasons();
+        pendingReasons.forEach(reason -> traces.add(new Trace(Stage.VERIFY,query,0,"待確認，未列入正式結果："+reason)));
+        if(!pendingReasons.isEmpty()) message+=" 有網頁因同名作品或證據不足待確認，未列入正式結果。";
         String status=actor.status().equals("INVALID_SELECTION")?"INVALID_SELECTION"
             :outcome.status()==Status.NO_RESULTS && !formal.isEmpty()?"LOCAL_DEMO_RESULTS":outcome.status().name();
         return new SearchResponse(query,status,message,
