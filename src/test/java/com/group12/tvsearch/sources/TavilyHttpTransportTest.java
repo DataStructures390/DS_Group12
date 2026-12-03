@@ -166,4 +166,13 @@ class TavilyHttpTransportTest {
         assertTrue(result.failed()); assertEquals(1, result.requests());
         assertFalse(result.problem().contains(body)); assertEquals(1, requests.get());
     }
+
+    @Test void fullTextIsAnExplicitSingleSearchRequestSetting() throws Exception {
+        var transport=new TavilyHttpTransport(HttpClient.newHttpClient(),base,KEY,Duration.ofSeconds(2),new CallBudget(1),List.of(),true);
+        transport.fetch("dark",5);
+        var sent=new com.fasterxml.jackson.databind.ObjectMapper().readTree(lastQuery.get());
+        assertTrue(sent.path("include_raw_content").asBoolean());
+        assertEquals("basic",sent.path("search_depth").asText());
+        assertFalse(sent.path("include_answer").asBoolean()); assertEquals(1,requests.get());
+    }
 }

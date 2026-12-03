@@ -66,3 +66,7 @@ record PageContent(String url, String title, String text) {}
 4. 結果上方顯示「相關關鍵字」，點一個會再搜尋。
 5. 用電腦瀏覽器操作。
 6. 用手機（或瀏覽器手機模式 375px）操作同一流程。
+
+## 第 1／3 階段程式交接（A/page-content-keywords，待 PR 合併）
+
+整頁 K 常數、回退行為、originalRank／originalQuery 與 API 次數證據見 [PAGE_CONTENT_KEYWORDS.md](PAGE_CONTENT_KEYWORDS.md)。本分支完成離線驗證；真實延遲／credits 尚未測，依 A 最新順序延至三項 PR 合併後統一執行，不提前填測值。

@@ -28,13 +28,19 @@ public final class TavilyHttpTransport implements TavilyTransport {
     private final Duration timeout;
     private final CallBudget budget;
     private final List<String> domains;
+    private final boolean includeRawContent;
 
     public TavilyHttpTransport(HttpClient http, URI endpoint, String apiKey, Duration timeout, CallBudget budget, List<String> domains) {
+        this(http,endpoint,apiKey,timeout,budget,domains,false);
+    }
+    public TavilyHttpTransport(HttpClient http, URI endpoint, String apiKey, Duration timeout, CallBudget budget,
+            List<String> domains,boolean includeRawContent) {
         this.http = http;
         this.endpoint = endpoint;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.timeout = timeout;
         this.budget = budget;
+        this.includeRawContent=includeRawContent;
         this.domains = domains.stream().map(String::trim).filter(d -> !d.isEmpty()).distinct().toList();
     }
 
@@ -42,6 +48,12 @@ public final class TavilyHttpTransport implements TavilyTransport {
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
             .followRedirects(HttpClient.Redirect.NEVER).build();
         return new TavilyHttpTransport(http, DEFAULT_ENDPOINT, apiKey, timeout, budget, domains);
+    }
+
+    public static TavilyHttpTransport create(String apiKey, Duration timeout, CallBudget budget,
+            List<String> domains,boolean includeRawContent) {
+        var http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
+        return new TavilyHttpTransport(http,DEFAULT_ENDPOINT,apiKey,timeout,budget,domains,includeRawContent);
     }
 
     /** A usable key is present: non-empty and only visible ASCII, so it is safe as a header value. */
@@ -78,7 +90,7 @@ public final class TavilyHttpTransport implements TavilyTransport {
         payload.put("auto_parameters", false);
         payload.put("max_results", bounded);
         payload.put("include_answer", false);
-        payload.put("include_raw_content", false);
+        payload.put("include_raw_content", includeRawContent);
         payload.put("include_images", false);
         payload.put("include_published_date", true);
         if (!domains.isEmpty()) {
