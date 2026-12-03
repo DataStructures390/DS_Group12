@@ -45,7 +45,8 @@ public final class TavilyResultMapper {
                     var raw=item.path("raw_content");
                     if (includeRawContent && raw.isTextual() && !raw.asText().isBlank())
                         page=new PageContent(result.url(),result.title(),raw.asText());
-                    var score=page==null?null:KeywordFrequency.calculate(query,result.title(),result.snippet(),page.text(),result.keywordRelevance());
+                    var score=includeRawContent?KeywordFrequency.calculate(query,result.title(),result.snippet(),
+                        page==null?"":page.text(),result.keywordRelevance()):null;
                     mapped.add(new SearchResult(result.url(),result.title(),result.snippet(),result.source(),result.category(),
                         score==null?result.keywordRelevance():score.score(),result.seriesRelevance(),result.sourceRelevance(),
                         result.freshness(),page,originalRank,new QueryProcessor().normalize(query),score==null?null:score.evidence()));
