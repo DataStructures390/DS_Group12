@@ -44,6 +44,17 @@ public class DefaultSearchService implements SearchService {
     private final KeywordExpander expander;
     private final int maxExtraQueries;
     private com.group12.tvsearch.ai.FallbackIntegration integration;
+    private RelatedKeywordSource relatedKeywords = new NoOpRelatedKeywordSource();
+
+    @Autowired
+    void setRelatedKeywordSource(RelatedKeywordSource source) { this.relatedKeywords=source; }
+
+    private SearchResponse withRelatedKeywords(SearchResponse response) {
+        var top=response.results().stream().map(ScoredSearchResult::result).toList();
+        return new SearchResponse(response.query(),response.status(),response.message(),response.results(),
+            response.aiCandidates(),response.aiNotice(),response.trace(),response.actor(),response.diagnostics(),
+            response.seriesCandidates(),relatedKeywords.relatedKeywords(response.query(),top));
+    }
     /** Results kept per confirmed AI candidate; the formal list keeps the requested limit. */
     static final int MAX_AI_CANDIDATE_RESULTS = 3;
 
@@ -121,6 +132,10 @@ public class DefaultSearchService implements SearchService {
 
     @Override
     public SearchResponse search(String query, int limit, ResultCategory category) {
+        return withRelatedKeywords(searchBase(query,limit,category));
+    }
+
+    private SearchResponse searchBase(String query, int limit, ResultCategory category) {
         if(integration!=null) return integration.search(query,limit,category,null);
         String normalized = processor.normalize(query);
         if (normalized.isBlank()) {
@@ -196,7 +211,7 @@ public class DefaultSearchService implements SearchService {
     }
 
     @Override public SearchResponse search(String query,int limit,ResultCategory category,Long personId) {
-        return integration==null ? search(query,limit,category) : integration.search(query,limit,category,personId);
+        return integration==null ? search(query,limit,category) : withRelatedKeywords(integration.search(query,limit,category,personId));
     }
 
     private record Fallback(List<AiCandidateResult> candidates, String notice) {
