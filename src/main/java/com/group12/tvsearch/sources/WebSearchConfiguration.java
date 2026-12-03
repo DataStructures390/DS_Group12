@@ -39,10 +39,11 @@ public class WebSearchConfiguration {
             @Value("${search.web.tavily.max-calls:30}") int tavilyMaxCalls,
             @Value("${search.web.tavily.timeout-seconds:5}") int tavilyTimeout,
             @Value("${search.web.tavily.include-domains:ptt.cc,dcard.tw}") List<String> domains,
+            @Value("${search.web.tavily.include-raw-content:false}") boolean includeRawContent,
             @Value("${search.web.cache-seconds:300}") int cacheSeconds,
             @Value("${search.web.cache-capacity:256}") int capacity) {
         var client = webSearchClient(provider, braveKey, maxCalls, Duration.ofSeconds(timeoutSeconds),
-            tavilyKey, tavilyMaxCalls, Duration.ofSeconds(tavilyTimeout), domains);
+            tavilyKey, tavilyMaxCalls, Duration.ofSeconds(tavilyTimeout), domains, includeRawContent);
         return client instanceof NoOpWebSearchClient ? client
             : new CachedWebSearchClient(client, Duration.ofSeconds(cacheSeconds), capacity, Clock.systemUTC());
     }
@@ -58,15 +59,19 @@ public class WebSearchConfiguration {
 
     WebSearchClient webSearchClient(String provider, String braveKey, int maxCalls, Duration timeout,
             String tavilyKey, int tavilyMaxCalls, Duration tavilyTimeout, List<String> domains) {
+        return webSearchClient(provider,braveKey,maxCalls,timeout,tavilyKey,tavilyMaxCalls,tavilyTimeout,domains,false);
+    }
+    WebSearchClient webSearchClient(String provider, String braveKey, int maxCalls, Duration timeout,
+            String tavilyKey, int tavilyMaxCalls, Duration tavilyTimeout, List<String> domains, boolean includeRawContent) {
         return switch (provider.trim().toLowerCase(Locale.ROOT)) {
             case "tavily-fixture" -> {
                 var transport = TavilyFixtureTransport.fromClasspath();
-                yield new TavilyWebSearchClient(transport, new TavilyResultMapper(Clock.systemUTC()),
+                yield new TavilyWebSearchClient(transport, new TavilyResultMapper(Clock.systemUTC(),includeRawContent),
                     "TAVILY_FIXTURE", TAVILY_FIXTURE_NOTICE, transport.sampleQueries());
             }
             case "tavily-live" -> {
-                var transport = TavilyHttpTransport.create(tavilyKey, tavilyTimeout, new CallBudget(tavilyMaxCalls), domains);
-                yield new TavilyWebSearchClient(transport, new TavilyResultMapper(Clock.systemUTC()),
+                var transport = TavilyHttpTransport.create(tavilyKey, tavilyTimeout, new CallBudget(tavilyMaxCalls), domains,includeRawContent);
+                yield new TavilyWebSearchClient(transport, new TavilyResultMapper(Clock.systemUTC(),includeRawContent),
                     "TAVILY", TAVILY_NOTICE, List.of(), () -> transport.configured()
                         ? "已連接 Tavily 網頁搜尋（本次啟動已用 " + transport.budget().used() + "／"
                             + transport.budget().limit() + " 次）。"

@@ -29,8 +29,10 @@ Default fallback: fictional local demo. An explicit curated mode additionally us
 ## Tavily Search adapter（2026-12-03）
 
 - 官方 API 參考：https://docs.tavily.com/documentation/api-reference/endpoint/search （本次核對）。POST `https://api.tavily.com/search`，Authorization Bearer 僅取自 `TAVILY_API_KEY`，不寫入紀錄或回應。
-- 固定 `search_depth=basic`、`auto_parameters=false`、`include_answer=false`、`include_raw_content=false`、`include_images=false`；只處理搜尋結果的 title、url、content、published_date。取得日期供既有 F 因素使用；沒有可靠日期時 F=0。
+- 固定 `search_depth=basic`、`auto_parameters=false`、`include_answer=false`、`include_raw_content` 依設定（預設 false）、`include_images=false`；處理搜尋結果的 title、url、content、published_date；開啟整頁模式時另取 raw_content，僅放在短期記憶體結果與 K 計算，不另外抓頁。取得日期供既有 F 因素使用；沒有可靠日期時 F=0。
 - `include_domains` 來自設定，預設 ptt.cc、dcard.tw；清單非空時才送 `include_domains_mode=prefer`。這是優先偏好，不是僅限這兩站；不宣稱覆蓋率已達標。
 - 不讀取 answer 或 provider score；將搜尋欄位轉成既有 mapper 的輸入，以同一 K/M/S/F 定義排名。
 - 一次 client 呼叫最多一個 HTTP 請求，沒有重試或分頁，使用既有 CallBudget 與 300 秒可設定記憶體快取；不將真實內容另行存檔或建索引。本項記錄實作邊界，不把功能文件當成所有後續使用權的證明。
 - 測試使用 loopback 假伺服器與 project-authored fixture，不呼叫真實服務；fixture 標題含 [假資料]，網址使用 .example。
+
+整頁 K 與原始名次交接：見 [PAGE_CONTENT_KEYWORDS.md](PAGE_CONTENT_KEYWORDS.md)。此次僅離線測試，真實延遲與 credits 尚未驗收。
