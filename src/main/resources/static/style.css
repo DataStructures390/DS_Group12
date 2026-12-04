@@ -75,3 +75,194 @@ footer { background: #f8f9fa; border-top: 1px solid #f0f1f3; color: #80868b; fon
 /* AI fallback (A/live-foundation): separate from formal results; D may restyle. */
 .ai-candidates { margin-top: 8px; padding-top: 20px; border-top: 1px dashed #dadce0; }
 .ai-candidates .ai-label { font-size: 15px; font-weight: 600; color: #5f6368; margin: 18px 0 12px; }
+
+/* Mobile accessibility and viewport hardening — D/mobile */
+button {
+  min-height: 44px;
+}
+
+summary {
+  min-height: 44px;
+}
+
+input {
+  min-height: 44px;
+}
+
+#results,
+#series-info,
+.search-content,
+.result {
+  min-width: 0;
+}
+
+#series-info > a {
+  min-height: 44px;
+  padding: 10px 0;
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  main {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  }
+
+  .search-area {
+    margin-top: clamp(40px, 9vh, 64px);
+  }
+
+  .controls {
+    min-width: 0;
+    gap: 6px;
+    padding: 6px 6px 6px 12px;
+  }
+
+  .controls svg {
+    width: 19px;
+    height: 19px;
+    flex-basis: 19px;
+  }
+
+  input {
+    min-width: 0;
+    min-height: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .controls button {
+    flex: 0 0 auto;
+    min-width: 68px;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+
+  .examples {
+    justify-content: flex-start;
+    gap: 4px;
+  }
+
+  .examples button {
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+
+  .categories,
+  body:not(.has-searched) .categories {
+    justify-content: flex-start;
+    gap: 10px;
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .categories button {
+    min-height: 48px;
+    padding: 10px 4px;
+  }
+
+  #series-info {
+    margin-top: 18px;
+    padding: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  #series-info h2 {
+    font-size: 20px;
+  }
+
+  #series-info > a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 0;
+    overflow-wrap: anywhere;
+  }
+
+  .result {
+    margin-bottom: 28px;
+    overflow-wrap: anywhere;
+  }
+
+  .result h2 {
+    font-size: 18px;
+    line-height: 1.45;
+  }
+
+  .result > p:not(.meta) {
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .result details summary {
+    width: 100%;
+    min-height: 44px;
+    padding: 4px 0;
+  }
+
+  .ai-candidates {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  footer {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  footer > div,
+  .collection-details {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .collection-details summary {
+    margin-left: 0;
+  }
+
+  .credits {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 390px) {
+  .search-area {
+    margin-top: 48px;
+  }
+
+  h1 {
+    font-size: clamp(42px, 12vw, 46px);
+  }
+
+  .subtitle {
+    font-size: 14px;
+  }
+
+  .controls {
+    gap: 5px;
+    padding-left: 10px;
+  }
+
+  .controls button {
+    min-width: 64px;
+    padding: 0 12px;
+  }
+
+  .categories,
+  body:not(.has-searched) .categories {
+    gap: 8px;
+  }
+}
