@@ -45,3 +45,17 @@ List<String> children = source.childLinks("https://drama.example/", 20);
 全部自動測試使用 .example 自寫內容、fixture 與 loopback 假 API。包含型別／格式、HTTP 錯誤不重試、逾時涵蓋 response body、取消／中斷、額度競爭、快取期限／併發及無金鑰啟動。沒有連真實 Tavily，未宣稱 Extract／Map 真實品質、延遲或帳單已驗收。
 
 B 可先用 PageContent.text 統計相關詞；C 可用 childLinks 做自己的 BFS。網站樹的深度、跨頁去重、網站加總分數與按鈕觸發由 C／後續整合處理。本 PR 不實作這些搜尋行為。
+
+## 2026-12-05：Breaking Bad 搜尋 fixture 對齊與 SiteNode 可用性
+
+`tavily-fixture` 的 Breaking Bad 去重後 5 個有效網址對應既有可讀頁：根、series、series/breaking-bad、series/dark、leaf。PageSource 保留原本 6 頁、所有連結與順序；unavailable 仍為 null，leaf 仍有內容但無子連結且不命中 Breaking Bad（有效的零分頁）。只豐富可讀頁文字，raw_content 與對應 PageSource.text 一致。
+
+所有新增文字標 [假資料]，使用虛構人物／場景與 performer、character、setting、theme 等通用欄位詞，並非真實演出關係、劇情或評論。多頁共同詞用來驗證「出現於幾個不同網頁」，不把單頁重複次數當 pageCount。Brave 是獨立 fixture，保留既有假論壇／影評／平台分類案例；Tavily 的分類測試改用仍保留的中文影評案例，沒有為 drama.example 人工提高來源分數。
+
+Issue #69：`SiteNode(url,title,pageScore,children,contentAvailable)` 增加 JSON boolean；原 4 參數建構子保留並預設 true。false 用來明確表示沒有取得內文，不能靠 pageScore=0 推斷（有內容也可能 0 分）。本分支沒有改 C 的 sitetree，C 需自行在建節點時傳入實際可用性。
+
+C 的 #70 已合併，FixtureSiteRankingIntegrationTest 現在使用 C 的實際 SiteScorer／SiteTreeBuilder 與 A 的 fixture，只用測試替身提供 B 的相關詞。C 的 SiteTreeTest 不修改；沿用原六頁的 BFS、取不到頁與有內容但零分頁契約。C 內部有自己的可用性節點，但 toApi 仍呼叫 A 的舊四參數建構子，因此 API 目前 contentAvailable 預設 true，取不到頁仍由標題提示與 0 分標示；C 之後需自行把內部旗標傳入新 DTO。本分支不改 C，模型測試另驗證顯式 false 的 JSON。啟用 raw-content=true、TMDB=false、AI=none，全程離線。
+
+先前分支的 685 個測試僅涵蓋 #70 合併前狀態；本次 rebase 後的完整驗證以最新交付數量為準。
+
+Rebase 到 main 7707702（含 #70、#71）後執行 .\mvnw.cmd clean verify：700 個測試全通過，0 failures／errors／skipped；其中 C 的 SiteTreeTest 15 個全通過，C 的程式與測試未修改。全程離線。

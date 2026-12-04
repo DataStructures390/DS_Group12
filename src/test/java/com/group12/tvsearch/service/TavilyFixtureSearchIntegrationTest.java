@@ -21,22 +21,22 @@ class TavilyFixtureSearchIntegrationTest {
             .andExpect(jsonPath("$.status").value("RESULTS"))
             .andExpect(jsonPath("$.message", containsString("假資料")))
             // Original already has enough verified results; no extra alias request is necessary.
-            .andExpect(jsonPath("$.results.length()").value(6))
+            .andExpect(jsonPath("$.results.length()").value(5))
             .andExpect(jsonPath("$.results[*].result.source", everyItem(is("TAVILY_FIXTURE"))))
             .andExpect(jsonPath("$.results[*].result.url", everyItem(not(startsWith("ftp:")))))
             .andExpect(jsonPath("$.results[0].result.url")
-                .value("https://www.ptt.example/bbs/EAseries/M.fixture-001.html"));
+                .value("https://drama.example/"));
     }
 
     @Test void categoryFilterAppliesToProviderResults() throws Exception {
-        mvc.perform(get("/api/search").param("q", "Breaking Bad").param("category", "PROFESSIONAL_REVIEW"))
+        mvc.perform(get("/api/search").param("q", "絕命毒師").param("category", "PROFESSIONAL_REVIEW"))
             .andExpect(jsonPath("$.results.length()").value(1))
             .andExpect(jsonPath("$.results[0].result.category").value("PROFESSIONAL_REVIEW"));
     }
 
     @Test void smallLimitsStillFilterAndDeduplicateBeforeTopK() throws Exception {
-        // The review is the 5th raw fixture item; it must survive limit=1 with a category filter.
-        mvc.perform(get("/api/search").param("q", "Breaking Bad").param("limit", "1")
+        // The Chinese review is the 3rd raw item; filter before limit=1.
+        mvc.perform(get("/api/search").param("q", "絕命毒師").param("limit", "1")
                 .param("category", "PROFESSIONAL_REVIEW"))
             .andExpect(jsonPath("$.status").value("RESULTS"))
             .andExpect(jsonPath("$.results.length()").value(1))
@@ -44,8 +44,8 @@ class TavilyFixtureSearchIntegrationTest {
         // The first two raw items are the same URL; limit=2 still returns two distinct pages.
         mvc.perform(get("/api/search").param("q", "Breaking Bad").param("limit", "2"))
             .andExpect(jsonPath("$.results.length()").value(2))
-            .andExpect(jsonPath("$.results[0].result.url", containsString("fixture-001")))
-            .andExpect(jsonPath("$.results[1].result.url", not(containsString("fixture-001"))));
+            .andExpect(jsonPath("$.results[0].result.url").value("https://drama.example/"))
+            .andExpect(jsonPath("$.results[1].result.url", not(is("https://drama.example/"))));
     }
 
     @Test void localDemoStillWinsAndUnknownQueriesAreHonest() throws Exception {

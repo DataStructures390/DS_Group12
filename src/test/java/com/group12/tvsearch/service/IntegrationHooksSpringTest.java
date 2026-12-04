@@ -25,7 +25,7 @@ class IntegrationHooksSpringTest {
         @Bean RelatedKeywordSource keywords() { return (q,pages)->{
             terms.incrementAndGet();return List.of(new RelatedKeyword("[假資料] term",pages.size()));
         }; }
-        @Bean SiteRankingSource sites(com.group12.tvsearch.sources.PageSource pageSource) { return (q,pages)->{
+        @Bean @org.springframework.context.annotation.Primary SiteRankingSource sites(com.group12.tvsearch.sources.PageSource pageSource) { return (q,pages)->{
             trees.incrementAndGet();
             assertTrue(pages.size()<=3);
             assertTrue(pageSource.content("https://drama.example/").isPresent());
@@ -39,7 +39,7 @@ class IntegrationHooksSpringTest {
         int terms=hooks.terms.get(),trees=hooks.trees.get();
         for(int i=0;i<2;i++)mvc.perform(get("/api/search").param("q","Breaking Bad")).andExpect(status().isOk())
             .andExpect(jsonPath("$.relatedKeywords[0].term").value("[假資料] term"))
-            .andExpect(jsonPath("$.relatedKeywords[0].pageCount").value(6));
+            .andExpect(jsonPath("$.relatedKeywords[0].pageCount").value(5));
         assertEquals(terms+2,hooks.terms.get());assertEquals(trees,hooks.trees.get());
     }
     @Test void springWiresCOnlyOnDemandAndUsesSharedPageSourceAndRankingCache() throws Exception {
