@@ -83,8 +83,6 @@ button {
 
 summary {
   min-height: 44px;
-  display: flex;
-  align-items: center;
 }
 
 input {
