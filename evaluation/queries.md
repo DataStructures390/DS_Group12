@@ -80,11 +80,11 @@
 
 | ID | 查詢 | 預期結果 | TMDB TV ID | 判斷依據／待辦 | 狀態 |
 |---|---|---|---|---|---|
-| O01 | 鬼滅之刃 | 動畫影集，範圍外 | TV 85937 | TMDB：https://www.themoviedb.org/tv/85937；Demon Slayer: Kimetsu no Yaiba，Animation | NEED PAGE CHECK |
-| O02 | 進擊的巨人 | 動畫影集，範圍外 | TV 1429 | TMDB：https://www.themoviedb.org/tv/1429；Attack on Titan，動畫作品 | NEED PAGE CHECK |
-| O03 | Toy Story | 動畫電影，範圍外 | Movie 862 | TMDB：https://www.themoviedb.org/movie/862；Toy Story，電影／動畫 | NEED PAGE CHECK |
-| O04 | Avengers Endgame | 電影，範圍外 | Movie 299534 | TMDB：https://www.themoviedb.org/movie/299534；Avengers: Endgame，電影 | NEED PAGE CHECK |
-| O05 | Running Man | 綜藝／實境節目，範圍外 | TV 33238 | TMDB：https://www.themoviedb.org/tv/33238；Running Man，Reality | NEED PAGE CHECK |
+| O01 | 鬼滅之刃 | 動畫影集，範圍外 | TV 85937 | TMDB 頁面明列 Demon Slayer: Kimetsu no Yaiba (2019)，genre：Animation | VERIFIED — TMDB 頁面核對 |
+| O02 | 進擊的巨人 | 動畫影集，範圍外 | TV 1429 | TMDB 頁面明列 Attack on Titan (2013)，genre：Animation | VERIFIED — TMDB 頁面核對 |
+| O03 | Toy Story | 動畫電影，範圍外 | Movie 862 | ACMI 電影資料頁標示 Film，並列 TMDB-Movie 862；TMDB 官方頁面目前無法由檢索工具讀取 | NEED TMDB PAGE CHECK；第三方交叉佐證 |
+| O04 | Avengers Endgame | 電影，範圍外 | Movie 299534 | ACMI 電影資料頁標示電影作品並列 TMDB-Movie 299534；TMDB 官方頁面目前無法由檢索工具讀取 | NEED TMDB PAGE CHECK；第三方交叉佐證 |
+| O05 | Running Man | 綜藝／實境節目，範圍外 | TV 33238 | TMDB 頁面明列 Running Man (2010)，genre：Comedy、Reality，Type：Reality；簡介亦說明為韓國代表性綜藝節目 | VERIFIED — TMDB 頁面核對 |
 
 ## 7. 刁鑽詞與錯字 — 5 題
 
@@ -107,7 +107,7 @@
 | A01 | Bryan Cranston | Breaking Bad／1396 | C 子集 S1 cast；A 的 #44 清單亦包含。前三／五筆是否集中同劇另記 | NOT RUN |
 | A02 | Aaron Paul | Breaking Bad／1396 | C 子集 S1 cast；需確認人物身分，不可把電影作品當真人影集 | NOT RUN |
 | A03 | Lee Jung-jae | Squid Game／93405 | C 子集 S4、S9 cast；韓國演員，其他有證據的真人影集亦可接受 | NOT RUN |
-| A04 | 許光漢 | 想見你（2019 電視劇）／95717 | TMDB：https://www.themoviedb.org/tv/95717；TheTVDB 記載 2019-11-17 首播、台灣 CTV、Taiwan 原產地；S10 中視來源支持許光漢參演。需在瀏覽器直接確認 TMDB 頁面標題與年份，勿混入 2022 電影 | NOT RUN；ID 95717 待 TMDB 頁面最後核對 |
+| A04 | 許光漢 | 想見你（2019 電視劇）／95717 | TheTVDB 條目確認 2019-11-17 首播、CTV (TW)、Original Country Taiwan，並將 TheMovieDB.com 連結指向 https://www.themoviedb.org/tv/95717；S10 中視來源支持許光漢參演。與 2022 電影版分開 | NOT RUN；TV ID 95717 已交叉確認，待實測 |
 | A05 | 郁方 | 不指定 ID／不列入命中率分母 | 組員確認：查不到可靠資料就不補；保留作為「系統不會亂編」的負向測試。記錄系統是否捏造身分或參演作品 | NOT RUN；負向測試 |
 
 ## 來源索引
@@ -132,14 +132,14 @@
 - S8：專案既有已查核 ID／名稱，見 `popular-aliases.json` 與 `docs/aliases/series-research.md`。
 - S9：Netflix Squid Game 演員介紹 — https://www.netflix.com/tudum/articles/squid-game-season-2-cast
 - S10：中視《想見你》2019-12-01 新聞 — https://www.ctv.com.tw/Article/愛情推理劇-想見你-將展開穿越劇情-中視新聞-20191201
-- A04 補充查核：TheTVDB《想見你》資料（2019-11-17 首播、CTV、台灣）— https://www.thetvdb.com/series/someday-or-one-day；FMDb series/95717 — https://fmdb.mov/series/95717。兩者支持 95717 對應 2019 年台灣電視劇，但不是 TMDB 官方頁面本身。
-- O01：TMDB Demon Slayer TV 85937 — https://www.themoviedb.org/tv/85937（動畫；TMDB 頁面待 D 直接核對）
-- O02：TMDB Attack on Titan TV 1429 — https://www.themoviedb.org/tv/1429（動畫；TMDB 頁面待 D 直接核對）
-- O03：TMDB Toy Story movie 862 — https://www.themoviedb.org/movie/862（電影／動畫；TMDB 頁面待 D 直接核對）
-- O04：TMDB Avengers: Endgame movie 299534 — https://www.themoviedb.org/movie/299534（電影；TMDB 頁面待 D 直接核對）
-- O05：TMDB Running Man TV 33238 — https://www.themoviedb.org/tv/33238（Reality；TMDB 頁面待 D 直接核對）
+- A04 補充查核：TheTVDB《想見你》資料（2019-11-17 首播、CTV (TW)、Taiwan；On Other Sites 的 TheMovieDB.com 連結實際指向 /tv/95717）— https://www.thetvdb.com/series/someday-or-one-day；FMDb series/95717 — https://fmdb.mov/series/95717。TMDB 官方頁面 URL 已對應，但目前檢索工具無法讀取該頁內容。
+- O01：TMDB Demon Slayer TV 85937 — https://www.themoviedb.org/tv/85937（頁面明列 2019、Animation）
+- O02：TMDB Attack on Titan TV 1429 — https://www.themoviedb.org/tv/1429（頁面明列 2013、Animation）
+- O03：TMDB Toy Story movie 862 — https://www.themoviedb.org/movie/862；ACMI 電影資料頁標示 Film 並對應 TMDB-Movie 862 — https://www.acmi.net.au/works/100353--toy-story/（TMDB 頁面內容未能直接讀取）
+- O04：TMDB Avengers: Endgame movie 299534 — https://www.themoviedb.org/movie/299534；ACMI 電影資料頁標示電影作品並對應 TMDB-Movie 299534 — https://www.acmi.net.au/works/119661--avengers-endgame/（TMDB 頁面內容未能直接讀取）
+- O05：TMDB Running Man TV 33238 — https://www.themoviedb.org/tv/33238（頁面明列 2010、Reality genre 與 Type: Reality）
 
-注意：A 於 2026-12-04 提供候選 TMDB TV ID 95717。TheTVDB 記載《想見你》於 2019-11-17 首播、播出網路為台灣 CTV、原產地 Taiwan；FMDb 亦以 series/95717 列出該劇。由於本次環境無法直接開啟 TMDB（robots/access restriction），題庫先填入 95717 與 TMDB 網址，但狀態保留「待 D 在瀏覽器最後核對」。S10 支持許光漢參演；不可拿 2022 電影版 ID 代替。郁方無可靠資料，保留為不計分的防亂編測試。
+注意：A04 的 95717 已由 TheTVDB 條目的 TheMovieDB.com 外部連結直接對應至 https://www.themoviedb.org/tv/95717；該條目也確認 2019-11-17 首播、台灣 CTV 與台灣原產地。TMDB 官方頁內容目前因檢索端存取限制無法讀取，但來源連結與 TheTVDB 條目資訊一致；S10 支持許光漢參演。不得拿 2022 電影版 ID 代替。範圍外題 O01、O02、O05 已直接核對 TMDB 的 Animation／Reality；O03、O04 的 TMDB 頁面未能直接讀取，另以 ACMI 電影資料頁交叉確認作品類型和 TMDB Movie ID。郁方無可靠資料，保留為不計分的防亂編測試。
 
 ## 實測記錄欄位（由 D／A 填寫）
 
