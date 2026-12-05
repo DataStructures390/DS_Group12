@@ -27,14 +27,20 @@ public class CuratedSearchProvider {
         if (!exists) repository.seedCuratedCatalog(catalog);
         if (!repository.loadIndexSnapshot().equals(catalog.snapshot()))
             throw new IOException("Selected database does not match the checked curated catalog; use a dedicated new database path");
-        index = new MetadataSearchIndex(repository);
+        // Explicit checked mapping from local IDs to TMDB IDs, never title/URL matching.
+        var checkedIds=new java.util.HashMap<Long,Long>();
+        try(var stream=CuratedSearchProvider.class.getResourceAsStream("/data/curated-tmdb-identities.json")) {
+            for(var identity:new com.fasterxml.jackson.databind.ObjectMapper().readTree(stream).path("identities"))
+                checkedIds.put(identity.path("localSeriesId").asLong(),identity.path("tmdbId").asLong());
+        }
+        index = new MetadataSearchIndex(repository,checkedIds);
     }
     public SearchResponse search(String query, int limit, ResultCategory category) {
         var response = index.search(query, limit, category);
         var results = response.results().stream().map(row -> {
             var r = row.result();
             return new ScoredSearchResult(new SearchResult(r.url(), r.title(), r.snippet(), "CURATED_LOCAL", r.category(),
-                r.keywordRelevance(), r.seriesRelevance(), r.sourceRelevance(), r.freshness()), row.score());
+                r.keywordRelevance(), r.seriesRelevance(), r.sourceRelevance(), r.freshness()).withSeriesId(r.seriesId()), row.score());
         }).toList();
         String description = "人工整理的本地資料集：真實影集與已核對 Wikipedia 連結；不是即時網頁搜尋。只有影集資訊分類。";
         if (results.isEmpty()) // keep the index's explanation for AMBIGUOUS_SERIES and similar statuses

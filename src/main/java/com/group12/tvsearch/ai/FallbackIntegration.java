@@ -84,7 +84,12 @@ public final class FallbackIntegration {
     }
 
     private SearchResponse local(String q) {
-        if(popular.isPresent()) return popular.get().search(q,50,null);
+        if(popular.isPresent()) {
+            var r=popular.get().search(q,50,null);
+            return new SearchResponse(r.query(),r.status(),r.message(),r.results().stream()
+                .map(row -> new ScoredSearchResult(catalog.localResult(row.result()),row.score())).toList(),
+                r.aiCandidates(),r.aiNotice(),r.trace(),r.actor(),r.diagnostics(),r.seriesCandidates(),r.relatedKeywords());
+        }
         if(curated.isPresent()) return curated.get().search(q,50,null);
         var rows=local==null ? List.<SearchResult>of() : local.search(processor.normalize(q));
         return new SearchResponse(q,rows.isEmpty()?"NO_LIVE_SEARCH":"LOCAL_DEMO_RESULTS",
@@ -155,14 +160,14 @@ public final class FallbackIntegration {
             },(name,candidate) -> actors.participation(candidate,verifier),new AiFallbackAdapter(ai,aiCalls::addAndGet,problem::set));
         var outcome=new FallbackEngine(policy,ports).search(new Request(engineQuery,null,known.isEmpty(),50));
         var actor=actorState.get();
-        var formal=new ArrayList<SearchResult>(); outcome.results().forEach(r -> formal.add(r.result()));
+        var formal=new ArrayList<SearchResult>(); outcome.results().forEach(r -> formal.add(verifier.verifiedResult(r.result())));
         // Self-authored demo documents stay explicitly synthetic, never evidence for a real TV identity.
         initial.results().stream().map(ScoredSearchResult::result).filter(r -> r.source().equals("LOCAL_DEMO")).forEach(formal::add);
         // A provider error must not hide usable local candidates that C could not inspect after an exception.
         if(outcome.status()==Status.PROVIDER_ERROR || outcome.status()==Status.TIMEOUT)
             initial.results().stream().map(ScoredSearchResult::result)
-                .filter(r -> verifier.verify(new VerificationQuery(query,query,Stage.ORIGINAL,null),r)).forEach(formal::add);
-        var candidates=outcome.aiCandidates().stream().map(c -> new AiCandidateResult(c.query(),c.label(),c.results(),
+                .filter(r -> verifier.verify(new VerificationQuery(query,query,Stage.ORIGINAL,null),r)).map(verifier::verifiedResult).forEach(formal::add);
+        var candidates=outcome.aiCandidates().stream().map(c -> new AiCandidateResult(c.query(),c.label(),c.results().stream().map(row -> new ScoredSearchResult(verifier.verifiedResult(row.result()),row.score())).toList(),
             actor.selectedPersonId()==null?"":c.participation().label())).toList();
         String message=outcome.message()+(problem.get()==null?"":" "+problem.get());
         if(formal.stream().anyMatch(r -> r.source().startsWith("BRAVE") || r.source().startsWith("TAVILY"))) message+=" "+web.resultNotice();

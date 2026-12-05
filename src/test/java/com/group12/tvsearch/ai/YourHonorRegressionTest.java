@@ -91,6 +91,9 @@ class YourHonorRegressionTest {
         var service=integration(); var response=service.search("Your Honor (2020 US)",5,null,null);
         assertEquals("RESULTS",response.status()); assertEquals(1,response.results().size());
         assertTrue(response.results().get(0).result().url().endsWith("2020"));
+        assertEquals(9002020L,response.results().get(0).result().seriesId());
+        var warm=service.search("Your Honor (2020 US)",1,ResultCategory.SERIES_INFORMATION,null);
+        assertTrue(warm.diagnostics().snapshotHit()); assertEquals(9002020L,warm.results().get(0).result().seriesId());
         assertEquals(3,metadata.get()); assertEquals(0,ai.get()); assertTrue(web.get()<=6);
     }
     @Test void wrongQualifierReturnsChoicesInsteadOfGuessing() throws Exception {
@@ -140,6 +143,7 @@ class YourHonorRegressionTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/search").param("q","Your Honor (2020 US)"))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("RESULTS"))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.results[0].result.url").value("https://review.example/2020"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.results[0].result.seriesId").value(9002020))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.diagnostics.aiRequests").value(0));
     }
     @Test void aNonExactTitleDoesNotBecomeAnIdentityCandidate() {
