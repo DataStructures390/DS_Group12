@@ -15,13 +15,36 @@ function element(tag, text, className) {
   if (className) node.className = className;
   return node;
 }
+const FIXTURE_SOURCES = new Set(['BRAVE_FIXTURE', 'TAVILY_FIXTURE']);
+// .example is a reserved domain (RFC 2606): fixture URLs can never open, so never render them as links.
+function isReservedHost(hostname) {
+  return hostname === 'example' || hostname.endsWith('.example');
+}
+function openableUrl(raw) {
+  try {
+    const url = new URL(raw);
+    return ['https:', 'http:'].includes(url.protocol) && !isReservedHost(url.hostname) ? url.href : null;
+  } catch { return null; }
+}
 function safeLink(result) {
   try {
     const url = new URL(result.url, location.origin);
     if (result.source === 'LOCAL_DEMO') return url.origin === location.origin && /^\/demo\/documents\/[a-z0-9-]+$/.test(url.pathname) ? url.href : null;
-    if (result.source === 'BRAVE_FIXTURE') return null;
-    return ['https:', 'http:'].includes(url.protocol) ? url.href : null;
+    if (FIXTURE_SOURCES.has(result.source)) return null;
+    return openableUrl(url.href);
   } catch { return null; }
+}
+function sourceLabel(r) {
+  switch (r.source) {
+    case 'LOCAL_DEMO': return '本地虛構文件';
+    case 'CURATED_LOCAL': return '人工核對 Wikipedia 連結';
+    case 'TMDB_CATALOG': return 'TMDB 影集資料快取';
+    case 'TAVILY': return `Tavily 網頁搜尋 · ${hostOf(r.url)}`;
+    case 'TAVILY_FIXTURE': return `Tavily 假資料（不可開啟）· ${hostOf(r.url)}`;
+    case 'BRAVE': return `Brave 網頁搜尋 · ${hostOf(r.url)}`;
+    case 'BRAVE_FIXTURE': return `Brave 假資料（不可開啟）· ${hostOf(r.url)}`;
+    default: return `其他來源（${r.source}）`;
+  }
 }
 function render(items) {
   results.replaceChildren();
@@ -46,11 +69,11 @@ function renderAiCandidates(data) {
 function renderFallback(data) {
   const actor = data.actor;
   if (actor && actor.status !== 'NOT_AN_ACTOR') {
-    const section = element('section');
+    const section = element('section', undefined, 'actor-section');
     section.setAttribute('aria-label', '演員搜尋');
     section.append(element('h2', actor.message || '演員搜尋'));
     if (actor.status === 'SEVERAL_ACTORS') for (const person of actor.candidates) {
-      const button = element('button', `${person.name}（ID ${person.personId}）`);
+      const button = element('button', `${person.name}（ID ${person.personId}）`, 'actor-choice');
       button.type = 'button';
       button.addEventListener('click', () => { selectedPersonId = person.personId; search(submittedQuery, false); });
       section.append(button);
@@ -72,11 +95,7 @@ function resultCard(item) {
     const r = item.result;
     const card = element('article', undefined, 'result');
     const demo = r.source === 'LOCAL_DEMO';
-    const sourceLabel = demo ? '本地虛構文件' : r.source === 'CURATED_LOCAL' ? '人工核對 Wikipedia 連結'
-      : r.source === 'TMDB_CATALOG' ? 'TMDB 影集資料快取'
-      : r.source === 'BRAVE_FIXTURE' ? `Brave 假資料（不可開啟）· ${r.url}`
-      : r.source === 'BRAVE' ? `Brave 網頁搜尋 · ${hostOf(r.url)}` : r.source;
-    card.append(element('p', `${sourceLabel} · ${labels[r.category] || r.category}`, 'meta'));
+    card.append(element('p', `${sourceLabel(r)} · ${labels[r.category] || r.category}`, 'meta'));
     const heading = element('h2');
     const href = safeLink(r);
     const title = element(href ? 'a' : 'span', r.title);
@@ -90,6 +109,10 @@ function resultCard(item) {
       `K：查詢詞在索引欄位的覆蓋率；M：查詢詞在${demo ? '虛構劇名與示範別名' : '原名與有出處別名'}的覆蓋率。S/F 缺少可靠資料，以 0 分處理；不代表來源評價低。`));
     if (r.source === 'BRAVE_FIXTURE' || r.source === 'BRAVE') details.append(element('p',
       'K：查詢詞在標題與摘要的覆蓋率；M：查詢詞在標題的覆蓋率；S：依網域的初始來源權重（待校準）；F：依網頁日期，30 天內 100 分，3 年後 0 分。'));
+    const evidence = r.keywordEvidence;
+    if (evidence) details.append(element('p',
+      `K 的關鍵字次數：標題 ${evidence.titleMatches}、摘要 ${evidence.snippetMatches}、內文 ${evidence.bodyMatches}；加權總和 W = 5×標題 + 3×摘要 + 內文 = ${evidence.weightedTotal}。`));
+    if (r.originalRank) details.append(element('p', `搜尋來源原始名次：第 ${r.originalRank} 名（查詢「${r.originalQuery}」），目前列表是本系統重新排名後的順序。`));
     card.append(details);
     return card;
   }
@@ -152,6 +175,7 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
     panel.hidden = true;
     panel.setAttribute('aria-busy', 'false');
     status.textContent = '請輸入影集名稱或關鍵字。';
+    resetSiteRanking('');
     results.setAttribute('aria-busy', 'false');
     // Before the first search the status line is hidden, so let the browser point at the box.
     input.value = '';
@@ -160,6 +184,7 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
   }
   if (query !== submittedQuery) selectedPersonId = undefined;
   submittedQuery = query;
+  if (query !== siteQuery) resetSiteRanking(query);
   document.body.classList.add('has-searched');
   if (refreshMetadata) loadSeries(query);
   results.setAttribute('aria-busy', 'true');
@@ -194,6 +219,81 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
     if (activeRequest === request && error.name !== 'AbortError') status.textContent = '搜尋失敗，請確認服務是否啟動後重試。';
   } finally { if (activeRequest === request) results.setAttribute('aria-busy', 'false'); }
 }
+// Site ranking (demo stage 2): built only on demand via GET /api/site-ranking, never on every search.
+const sitePanel = document.querySelector('#site-ranking');
+const siteButton = document.querySelector('#site-ranking-button');
+const siteStatus = document.querySelector('#site-ranking-status');
+const siteList = document.querySelector('#site-ranking-list');
+let siteRequest;
+let siteQuery = '';
+function resetSiteRanking(query) {
+  siteRequest?.abort();
+  siteRequest = undefined;
+  siteQuery = query;
+  siteList.replaceChildren();
+  siteList.setAttribute('aria-busy', 'false');
+  siteStatus.textContent = '';
+  siteButton.disabled = false;
+  sitePanel.hidden = !query;
+}
+function siteNodeItem(node) {
+  const item = element('li', undefined, 'site-node');
+  const href = openableUrl(node.url);
+  const title = element(href ? 'a' : 'span', node.title || '（沒有標題）', 'site-node-title');
+  if (href) title.href = href;
+  item.append(title);
+  item.append(element('p', node.url, 'site-node-url'));
+  const score = element('p', `本頁分數 ${node.pageScore.toFixed(1)}`, 'meta');
+  if (!node.contentAvailable) score.append(' · ', element('span', '內文未取得', 'site-badge'));
+  item.append(score);
+  if (node.children?.length) {
+    const children = element('ul', undefined, 'site-children');
+    for (const child of node.children) children.append(siteNodeItem(child));
+    item.append(children);
+  }
+  return item;
+}
+function renderSiteRankings(sites) {
+  siteList.replaceChildren();
+  if (!sites.length) {
+    siteStatus.textContent = '這個查詢沒有可建立網站樹的搜尋結果。';
+    return;
+  }
+  siteStatus.textContent = `以前 3 名搜尋結果為根建立網站樹，共 ${sites.length} 個網站。網站分數 = 本頁分數 + 0.5 × 各子網頁小計（後序走訪由下往上加總）。`;
+  const list = element('ol', undefined, 'site-list');
+  sites.forEach((site, index) => {
+    const card = element('li', undefined, 'site-card');
+    card.append(element('p', `第 ${index + 1} 名 · 網站分數 ${site.siteScore.toFixed(1)}`, 'site-rank'));
+    const tree = element('ul', undefined, 'site-tree');
+    tree.append(siteNodeItem(site.root));
+    card.append(tree);
+    list.append(card);
+  });
+  siteList.append(list);
+}
+async function loadSiteRanking() {
+  const query = siteQuery;
+  if (!query) return;
+  siteRequest?.abort();
+  const request = new AbortController();
+  siteRequest = request;
+  siteButton.disabled = true;
+  siteList.setAttribute('aria-busy', 'true');
+  siteStatus.textContent = '正在建立網站樹…';
+  try {
+    const response = await fetch('/api/site-ranking?' + new URLSearchParams({q: query}), {signal: request.signal});
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const sites = await response.json();
+    if (siteRequest !== request) return;
+    renderSiteRankings(sites);
+  } catch (error) {
+    if (siteRequest === request && error.name !== 'AbortError')
+      siteStatus.textContent = '網站排名暫時無法取得，上方搜尋結果不受影響；可稍後再按一次。';
+  } finally {
+    if (siteRequest === request) { siteButton.disabled = false; siteList.setAttribute('aria-busy', 'false'); }
+  }
+}
+siteButton.addEventListener('click', loadSiteRanking);
 form.addEventListener('submit', event => { event.preventDefault(); search(); });
 document.querySelectorAll('[data-category]').forEach(button => button.addEventListener('click', () => {
   category = button.dataset.category;
