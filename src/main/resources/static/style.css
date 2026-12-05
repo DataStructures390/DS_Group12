@@ -101,6 +101,35 @@ input {
   padding: 10px 0;
 }
 
+/* Long unbroken query text (trace, actor, status) wraps instead of widening the page. */
+#status,
+#results p,
+#results h2 {
+  overflow-wrap: anywhere;
+}
+
+.categories button {
+  min-width: 44px;
+}
+
+.home-link {
+  min-height: 44px;
+}
+
+.credits a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* 44px tap height for result titles without moving the surrounding text. */
+.result h2 a {
+  display: inline-block;
+  padding-block: 9px;
+  margin-block: -9px;
+}
+
 @media (max-width: 600px) {
   .topbar {
     padding-left: max(16px, env(safe-area-inset-left));
