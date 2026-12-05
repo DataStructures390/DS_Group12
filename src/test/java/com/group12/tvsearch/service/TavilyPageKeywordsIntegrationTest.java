@@ -21,7 +21,7 @@ class TavilyPageKeywordsIntegrationTest {
             .andExpect(jsonPath("$.results[0].result.originalQuery").value("breaking bad"))
             .andExpect(jsonPath("$.results[0].result.keywordEvidence.bodyMatches",greaterThan(0)))
             .andExpect(jsonPath("$.results[0].result.pageContent").doesNotExist());
-        mvc.perform(get("/api/search").param("q","Breaking Bad").param("category","COMMUNITY_DISCUSSION"))
+        mvc.perform(get("/api/search").param("q","Breaking Bad").param("category","SERIES_INFORMATION"))
             .andExpect(jsonPath("$.diagnostics.snapshotHit").value(true))
             .andExpect(jsonPath("$.diagnostics.webRequests").value(0))
             .andExpect(jsonPath("$.results[0].result.originalRank",greaterThan(0)));

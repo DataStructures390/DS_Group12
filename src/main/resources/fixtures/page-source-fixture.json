@@ -4,7 +4,7 @@
     {
       "url": "https://drama.example/",
       "title": "[假資料] 影集首頁",
-      "text": "[假資料] 影集首頁，Breaking Bad、Dark 與演員專題。",
+      "text": "[假資料] Breaking Bad Breaking Bad Breaking Bad Breaking Bad Breaking Bad Breaking Bad Breaking Bad Breaking Bad Breaking Bad Breaking Bad 虛構示範首頁；下列詞僅供計數，並非劇情事實或評論。 character theme performer setting。 character theme。",
       "children": [
         "https://drama.example/series",
         "https://drama.example/leaf",
@@ -14,7 +14,7 @@
     {
       "url": "https://drama.example/series",
       "title": "[假資料] 影集分類",
-      "text": "[假資料] Breaking Bad 影集分類與角色討論。",
+      "text": "[假資料] Breaking Bad 影集分類樣本。 performer character 演員欄位與角色欄位只是示範標籤；theme 敘事主題標籤不代表真實作品內容。",
       "children": [
         "https://drama.example/series/breaking-bad",
         "https://drama.example/series/dark"
@@ -23,19 +23,19 @@
     {
       "url": "https://drama.example/series/breaking-bad",
       "title": "[假資料] Breaking Bad",
-      "text": "[假資料] Breaking Bad 化學老師與家人的故事。",
+      "text": "[假資料] Breaking Bad 示範作品頁。 character setting 虛構角色甲與虛構場景乙，用來展示角色與地點的文字統計；theme 只是通用主題詞。",
       "children": []
     },
     {
       "url": "https://drama.example/series/dark",
       "title": "[假資料] Dark",
-      "text": "[假資料] Dark 小鎮時間謎團。",
+      "text": "[假資料] Dark 通用欄位示範。 character theme setting performer 虛構角色與場景標籤，不是劇情或評論。",
       "children": []
     },
     {
       "url": "https://drama.example/leaf",
       "title": "[假資料] 無子連結頁",
-      "text": "[假資料] 一頁沒有子連結的內容。",
+      "text": "[假資料] setting rehearsal performer theme 通用欄位練習，不描述任何作品。",
       "children": []
     },
     {

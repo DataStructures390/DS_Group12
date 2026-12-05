@@ -1,5 +1,29 @@
 # C 交付報告與報告段落
 
+## 2026-12-05：接上 contentAvailable（#73 後續）
+
+SiteScorer 改用公開 SiteNode 的五參數建構子，逐層傳入 contentAvailable，移除標題占位文字。
+取不到／空白內文為 false 且本頁 0 分；有內文但關鍵字未命中仍為 true。標題保留來源值或空字串。
+同步更新 C 的驗收斷言與既有 FixtureSiteRankingIntegrationTest 中仍依賴舊占位文字的斷言，
+沒有修改 A 的正式程式。對齊後的 tavily-fixture／page fixture 已驗證完整三層樹及有效零分／取不到頁的差異。
+基底 main 2ec7251；開工前與修改後 clean verify 均為 700 筆全通過，0 failures／errors／skipped。
+修改前更新 C 斷言有 4 筆失敗，修正後通過；無真實 API 呼叫。下方早期「API 欄位待補／fixture 未對齊」
+屬歷史狀態，以本段及 [site-tree.md](site-tree.md) 更新為準。
+
+## 2026-12-04：必做網站樹（P2-07）
+
+老師 12/17 demo 第 2 階段確認後，已在 C/site-tree 完成 SiteNode、SiteTreeBuilder、SiteScorer，
+以及對接既有按需 API 的 Spring 註冊。根深度 0、Queue BFS 到深度 2、每棵最多 20 頁、HashSet 去重、
+同 host、搜尋前 3 筆，缺內文固定 0 並標示。每頁直接呼叫 KeywordFrequency.calculate，
+網站分數以後序走訪加總，子層乘 0.5。理由、複雜度、快取與 credits 上限見 [site-tree.md](site-tree.md)。
+開工前完整測試 680 筆通過；最終 clean verify 695 筆通過（新增 15 筆），失敗／錯誤／略過皆為 0。
+全部使用 fixture／.example，不呼叫真實 API；原有 A/B/C 測試仍通過。
+另實際啟動離線網站並呼叫 /api/site-ranking：3 個搜尋根網址沒有對應 PageSource 內容，
+均回傳 0 分與內文未取得標示；重搜輸出一致。完整三層樹由 fixture 單元及 MockMvc 端點測試驗證。
+公開節點缺少 contentAvailable 欄位，已開 [#69](https://github.com/DataStructures390/DS_Group12/issues/69)；
+目前在 API title 附明確的內文未取得狀態文字，未猜造頁名。真實服務成本／延遲及 D 的畫面仍待驗收。
+下方早期 Tree/BFS 的「未實作／條件未確認」只保留作歷史，以本段為準。
+
 ## 2026-12-03：演員作品結果分散
 
 依 A 回覆與 B 的作品排序，演員查詢在總搜尋最多 6 次的額度內，先查前 3 部已確認參演作品。
