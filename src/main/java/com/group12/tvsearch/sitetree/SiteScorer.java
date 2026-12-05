@@ -11,7 +11,6 @@ public final class SiteScorer implements SiteRankingSource {
     public static final int MAX_ROOTS = 3;
     /** Favor the selected page; a discovery hop halves its descendants' influence. Not calibrated. */
     public static final double CHILD_DECAY = 0.5;
-    public static final String UNAVAILABLE_LABEL = "（內文未取得；本頁分數為 0）";
     private final SiteTreeBuilder builder;
 
     public SiteScorer(PageSource source) { builder = new SiteTreeBuilder(source); }
@@ -40,10 +39,7 @@ public final class SiteScorer implements SiteRankingSource {
     }
 
     private com.group12.tvsearch.model.SiteNode toApi(SiteNode node) {
-        // The current shared DTO has no availability flag. This is an explicit status
-        // placeholder, not an invented page title; an API field has been requested from A.
-        String title = node.contentAvailable() ? node.title() : node.title() + UNAVAILABLE_LABEL;
-        return new com.group12.tvsearch.model.SiteNode(node.url(), title, node.pageScore(),
-                node.children().stream().map(this::toApi).toList());
+        return new com.group12.tvsearch.model.SiteNode(node.url(), node.title(), node.pageScore(),
+                node.children().stream().map(this::toApi).toList(), node.contentAvailable());
     }
 }
