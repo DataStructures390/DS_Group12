@@ -48,18 +48,18 @@ PageSource.status 是程序全域診斷，不將其差值當作某頁／某位�
 ## API 交接與離線驗收
 
 沿用 model/SiteRanking 的 rootUrl、siteScore、root，不改 A 的 controller/service/model。
-內部 SiteNode 有 contentAvailable；公開 model/SiteNode 尚無此欄位，已開
-[shared-change #69](https://github.com/DataStructures390/DS_Group12/issues/69)。
-暫於 API title 附明確狀態占位文字「（內文未取得；本頁分數為 0）」，不當作抓到的原標題。
-A 增加正式狀態欄位後再轉接；D 應用欄位呈現狀態。尚無網站樹畫面按鈕，不宣稱完成 UI／真實服務驗收。
+2026-12-05：A 的 [#73](https://github.com/DataStructures390/DS_Group12/pull/73) 已交付公開節點的 contentAvailable。
+SiteScorer 現在逐層傳入內部旗標，title 保留實際值或空字串，不再附加未取得內文的占位文字。
+有效零分頁為 true，取不到／空白內文為 false 且本頁為 0；D 應以欄位呈現狀態。
+此為 [#69](https://github.com/DataStructures390/DS_Group12/issues/69) 的 C 轉接收尾，不宣稱完成 UI／真實服務驗收。
 
 SiteTreeTest 涵蓋三層 fixture 的實際 BFS 順序、共享計分、失敗與有效零分、空內文、無子頁、
 循環／跨父重複、URL 正規化、跨 host／子網域／危險網址、深度及 20 頁截斷、後序與衰減、前 3 筆、
 根去重不補第 4 筆、總分排序／同分、不可變輸出、NoOp、Spring 退讓、按需端點與快取、並行隔離。
 所有內容與 URL 都是 fixture／.example；測試不是網路相關性評估或帳單實測。
-現有 Tavily 搜尋 fixture 的前三筆是 ptt.example／stream.example／dcard.example，與 PageSource 的 drama.example
-不同，因此整站離線搜尋會誠實顯示缺內文。A/D 若要完整樹的按鈕彩排，須讓搜尋假資料根網址對上 drama.example；
-本次不改 A 的 fixture。三層樹的端點測試直接注入含該根網址的假 SearchService。
+2026-12-05 的搜尋與 PageSource fixture 已對齊 drama.example；tavily-fixture 加 page fixture
+可透過實際搜尋端點取得完整三層樹，無須另注入假 SearchService。整站整合測試會同時核對
+根／孫節點可用、unavailable 為 false，以及 leaf 有效零分為 true。
 
 重現：`./mvnw -Dtest=SiteTreeTest test`；完整驗證：`./mvnw clean verify`。
 完整數量與交付狀態見 [report.md](report.md) 本次段落。A 真實成本／延遲與 D 展示畫面仍需後續驗收。

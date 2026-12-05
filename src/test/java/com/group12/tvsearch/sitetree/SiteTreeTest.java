@@ -77,6 +77,9 @@ class SiteTreeTest {
         };
         SiteNode tree = new SiteTreeBuilder(source).build("Breaking Bad",ROOT);
         assertFalse(tree.contentAvailable()); assertEquals(0,tree.pageScore());
+        var api = new SiteScorer(source).rankSites("Breaking Bad",List.of(result(ROOT))).get(0).root();
+        assertEquals("[假資料] Breaking Bad",api.title());
+        assertFalse(api.contentAvailable()); assertEquals(0,api.pageScore());
     }
 
     @Test void canonicalUrlDedupRejectsCyclesExternalSubdomainsAndUnsafeUrls() {
@@ -142,7 +145,9 @@ class SiteTreeTest {
                 List.of(result(ROOT+"leaf"),result(ROOT),result(ROOT+"unavailable")));
         assertEquals(List.of(ROOT,ROOT+"leaf",ROOT+"unavailable"),out.stream().map(SiteRanking::rootUrl).toList());
         assertTrue(out.get(0).siteScore()>0);
-        assertTrue(out.get(2).root().title().contains(SiteScorer.UNAVAILABLE_LABEL));
+        assertEquals("",out.get(2).root().title());
+        assertFalse(out.get(2).root().contentAvailable());
+        assertTrue(out.get(1).root().contentAvailable());
         assertThrows(UnsupportedOperationException.class,()->out.clear());
     }
 
@@ -155,7 +160,8 @@ class SiteTreeTest {
     @Test void noOpProviderMarksMissingPagesRatherThanGuessingSearchResultContent() {
         var out = new SiteScorer(new NoOpPageSource()).rankSites("Breaking Bad",List.of(result(ROOT)));
         assertEquals(0,out.get(0).siteScore());
-        assertEquals(SiteScorer.UNAVAILABLE_LABEL,out.get(0).root().title());
+        assertEquals("",out.get(0).root().title());
+        assertFalse(out.get(0).root().contentAvailable());
     }
 
     @Test void componentReplacesNoOpAndUsesInjectedPageSourceWithoutEagerFetches() {
@@ -179,7 +185,13 @@ class SiteTreeTest {
         assertTrue(pages.reads.isEmpty());
         for(int i=0;i<2;i++) mvc.perform(get("/api/site-ranking").param("q","Breaking Bad"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].rootUrl").value(ROOT))
-                .andExpect(jsonPath("$[0].root.children[2].pageScore").value(0));
+                .andExpect(jsonPath("$[0].root.contentAvailable").value(true))
+                .andExpect(jsonPath("$[0].root.children[0].children[0].contentAvailable").value(true))
+                .andExpect(jsonPath("$[0].root.children[1].pageScore").value(0))
+                .andExpect(jsonPath("$[0].root.children[1].contentAvailable").value(true))
+                .andExpect(jsonPath("$[0].root.children[2].pageScore").value(0))
+                .andExpect(jsonPath("$[0].root.children[2].title").value(""))
+                .andExpect(jsonPath("$[0].root.children[2].contentAvailable").value(false));
         assertEquals(6,pages.reads.size()); assertEquals(4,pages.maps.size());
     }
 

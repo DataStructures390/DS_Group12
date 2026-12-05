@@ -1,5 +1,15 @@
 # C 交付報告與報告段落
 
+## 2026-12-05：接上 contentAvailable（#73 後續）
+
+SiteScorer 改用公開 SiteNode 的五參數建構子，逐層傳入 contentAvailable，移除標題占位文字。
+取不到／空白內文為 false 且本頁 0 分；有內文但關鍵字未命中仍為 true。標題保留來源值或空字串。
+同步更新 C 的驗收斷言與既有 FixtureSiteRankingIntegrationTest 中仍依賴舊占位文字的斷言，
+沒有修改 A 的正式程式。對齊後的 tavily-fixture／page fixture 已驗證完整三層樹及有效零分／取不到頁的差異。
+基底 main 2ec7251；開工前與修改後 clean verify 均為 700 筆全通過，0 failures／errors／skipped。
+修改前更新 C 斷言有 4 筆失敗，修正後通過；無真實 API 呼叫。下方早期「API 欄位待補／fixture 未對齊」
+屬歷史狀態，以本段及 [site-tree.md](site-tree.md) 更新為準。
+
 ## 2026-12-04：必做網站樹（P2-07）
 
 老師 12/17 demo 第 2 階段確認後，已在 C/site-tree 完成 SiteNode、SiteTreeBuilder、SiteScorer，

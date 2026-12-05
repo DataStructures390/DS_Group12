@@ -46,11 +46,14 @@ class FixtureSiteRankingIntegrationTest {
         var grandchild=root.path("children").get(0).path("children").get(0);
         assertEquals("https://drama.example/series/breaking-bad",grandchild.path("url").asText());
         assertTrue(grandchild.path("contentAvailable").asBoolean());
-        // C currently maps its internal node to A's legacy four-argument DTO.
-        // Until C adopts the new flag, its API reports missing content via title + zero score.
+        // Availability is explicit and independent of score; titles remain source values.
         var unavailable=root.path("children").get(2);
         assertEquals(0,unavailable.path("pageScore").asDouble());
-        assertTrue(unavailable.path("title").asText().contains("內文未取得"));
+        assertFalse(unavailable.path("contentAvailable").asBoolean(true));
+        assertEquals("",unavailable.path("title").asText());
+        var leaf=root.path("children").get(1);
+        assertEquals(0,leaf.path("pageScore").asDouble());
+        assertTrue(leaf.path("contentAvailable").asBoolean());
         assertEquals(0,pages.status().requests());
     }
     @Test void diverseBodiesReachTheRelatedKeywordHookAndApiWithoutExposingText() throws Exception {
