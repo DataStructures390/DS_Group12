@@ -119,6 +119,28 @@
           "raw_content": "[假資料] squid game character theme 角色欄位與通用主題標籤。這是自寫測試文字，不是真實劇情或評論。"
         }
       ]
+    },
+    "[假資料] 港口日記": {
+      "results": [
+        {
+          "title": "[假資料] 港口日記 真人影集欄位示範 1",
+          "url": "https://drama.example/fixture-harbor/1",
+          "content": "[假資料] 自寫真人影集示範頁；不對應任何真實劇情、人物或評論。",
+          "raw_content": "[假資料] 港口日記 performer character theme 通用欄位樣本，不是真實作品。"
+        },
+        {
+          "title": "[假資料] 港口日記 真人影集欄位示範 2",
+          "url": "https://drama.example/fixture-harbor/2",
+          "content": "[假資料] 自寫真人影集示範頁；不對應任何真實劇情、人物或評論。",
+          "raw_content": "[假資料] 港口日記 performer character theme 通用欄位樣本，不是真實作品。"
+        },
+        {
+          "title": "[假資料] 港口日記 真人影集欄位示範 3",
+          "url": "https://drama.example/fixture-harbor/3",
+          "content": "[假資料] 自寫真人影集示範頁；不對應任何真實劇情、人物或評論。",
+          "raw_content": "[假資料] 港口日記 performer character theme 通用欄位樣本，不是真實作品。"
+        }
+      ]
     }
   }
 }

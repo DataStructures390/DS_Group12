@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * ai.provider: none (default) or gemini, with GEMINI_API_KEY from the environment.
+ * ai.provider: none (default), fixture or gemini, with GEMINI_API_KEY from the environment.
  * A missing key does not stop startup; searches then report that the AI fallback is off.
  */
 @Configuration
@@ -23,9 +23,10 @@ public class AiConfiguration {
                             @Value("${ai.timeout-seconds:10}") int timeoutSeconds) {
         return switch (provider.trim().toLowerCase(Locale.ROOT)) {
             case "none" -> new NoOpAiSuggester();
+            case "fixture" -> new FixtureAiSuggester();
             case "gemini" -> GeminiAiSuggester.create(apiKey, model, thinkingLevel,
                 Duration.ofSeconds(timeoutSeconds), new CallBudget(maxCalls));
-            default -> throw new IllegalStateException("Unknown ai.provider; use none or gemini");
+            default -> throw new IllegalStateException("ai.provider 請使用 none、fixture 或 gemini");
         };
     }
 

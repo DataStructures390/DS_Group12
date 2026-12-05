@@ -77,6 +77,32 @@ java -jar target/tvseries-search-0.1.0-SNAPSHOT.jar --search.web.provider=brave-
 - 關掉網站：在第 3 步的視窗按 `Ctrl + C`。
 - 之後專案有更新時，先關掉網站，再在 `DS_Group12` 資料夾輸入 `git pull`，然後重做第 3 步。
 
+## 離線測演員與 AI 區塊（給 D 測手機版）
+
+先關閉舊程式，再在 repo 根目錄執行下列指令。這組設定使用 Tavily／PageSource／演員／AI 的自寫假資料；不需要金鑰，即使本機有金鑰也不會呼叫真實服務。兩個 fixture 模式預設都未啟用。
+
+```powershell
+.\mvnw.cmd -q clean package -DskipTests
+java -jar target/tvseries-search-0.1.0-SNAPSHOT.jar --search.collection=demo --search.local-demo.enabled=false --search.web.provider=tavily-fixture --search.web.tavily.include-raw-content=true --search.page.provider=fixture --metadata.tmdb.enabled=false --metadata.person.provider=fixture --ai.provider=fixture
+```
+
+macOS／Linux 將第一行換成 `./mvnw -q clean package -DskipTests`，第二行相同。開 `http://localhost:8080`，在「全部」分類輸入下列查詢；手機測試可使用瀏覽器 375px 模式。
+
+| 查詢（請包含 `[假資料]` 前綴） | 預期區塊 |
+| --- | --- |
+| `[假資料] 林雨晴` | 演員 800001 的 4 部符合範圍影集：主角／客串／集數；動畫與實境作品被排除 |
+| `[假資料] Lin Yu-ching` | 同一位假演員的英文別名，仍選到 800001 |
+| `[假資料] 王小明` | 同名演員 800002、800003 兩個候選；點現有演員選擇按鈕後看各自作品 |
+| `[假資料] Movie Only Actor` | 演員 800004，顯示沒有符合範圍的影集；不是連線錯誤 |
+| `獄方` 或 `芒果`（這兩個不加前綴） | 正式結果為空，出現「可能是：[假資料] 港口日記（AI 推測）」與 3 個已通過假身分驗證的示範連結 |
+| `Some Other Show` | 沒有對應 fixture，誠實顯示無結果；不轉用真實 AI |
+
+所有人名／參演關係／候選與文章都是自寫測試資料；TV ID 900101–900107 不是實際 TMDB 身分，連結使用保留 `.example` 網域，不是可閱讀的真實評論。假 AI 只對獄方／芒果回傳固定候選，不代表系統真的理解了該詞。候選仍經既有搜尋與驗證，不混入正式結果。演員區會列出作品清單，但不保證每部都有假網頁搜尋結果。
+
+`metadata.person.provider` 可選 `auto`（預設，保留原先隨 TMDB 開關的行為）、`none`、`fixture`；環境變數為 `PERSON_CREDITS_PROVIDER`。`ai.provider` 預設 `none`，可選 `fixture` 或既有 `gemini`；fixture 不需 API key，也不送出 HTTP 請求。離線命令必須同時保留 `metadata.tmdb.enabled=false` 與 `search.web.provider=tavily-fixture`，只切演員模式不會關閉其他 live 來源。
+
+可在 Network 的 `/api/search` 查看 `actor`、`aiCandidates`、`aiNotice`、`trace`。fixture AI 的 trace／notice 明確標 `[假資料]`，`diagnostics.aiRequests=0`／`tmdbRequests=0` 是真實服務請求數，不是假 AI 呼叫次數；分類切換或重搜可能重用快照。結束後 Ctrl+C；要回到一般模式，移除兩個 fixture 開關（AI 預設 none、演員預設 auto），重新依一般啟動指令開啟。
+
 ## 常見問題
 
 | 狀況 | 解決方式 |

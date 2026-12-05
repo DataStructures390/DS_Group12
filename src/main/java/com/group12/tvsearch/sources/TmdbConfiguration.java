@@ -19,8 +19,13 @@ public class TmdbConfiguration {
     public TmdbClient noOpTmdbClient() { return new NoOpTmdbClient(); }
 
     @Bean
-    public PersonCreditsSource personCreditsSource(TmdbClient client) {
-        if (client instanceof HttpTmdbClient http) return new TmdbPersonCreditsSource(http, "zh-TW");
+    public PersonCreditsSource personCreditsSource(TmdbClient client,
+            @Value("${metadata.person.provider:auto}") String provider) {
+        String selected=provider.trim().toLowerCase(java.util.Locale.ROOT);
+        if(selected.equals("fixture")) return new FixturePersonCreditsSource();
+        if(!java.util.Set.of("auto","none").contains(selected))
+            throw new IllegalArgumentException("metadata.person.provider 請使用 auto、none 或 fixture。");
+        if (selected.equals("auto") && client instanceof HttpTmdbClient http) return new TmdbPersonCreditsSource(http, "zh-TW");
         return new PersonCreditsSource() {
             public java.util.List<PersonCandidate> searchPerson(String q) { return java.util.List.of(); }
             public java.util.List<TvCredit> tvCredits(long id) { return java.util.List.of(); }
