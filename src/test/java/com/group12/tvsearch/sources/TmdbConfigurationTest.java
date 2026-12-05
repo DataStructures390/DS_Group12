@@ -28,4 +28,22 @@ class TmdbConfigurationTest {
                 assertInstanceOf(HttpTmdbClient.class, c.getBean(TmdbClient.class));
             });
     }
+
+    @Test void fixtureIsExplicitAndDoesNotNeedTmdbEnabled() {
+        context.withPropertyValues("metadata.person.provider=fixture").run(c -> {
+            assertInstanceOf(FixturePersonCreditsSource.class,c.getBean(PersonCreditsSource.class));
+            assertInstanceOf(NoOpTmdbClient.class,c.getBean(TmdbClient.class));
+            assertEquals(800001,c.getBean(PersonCreditsSource.class).searchPerson("[假資料] 林雨晴").get(0).personId());
+        });
+    }
+    @Test void autoKeepsTheExistingLivePersonSourceAndNoneCanDisableIt() {
+        context.withPropertyValues("metadata.tmdb.enabled=true","TMDB_READ_ACCESS_TOKEN=synthetic-token","TMDB_API_KEY=")
+            .run(c -> assertInstanceOf(TmdbPersonCreditsSource.class,c.getBean(PersonCreditsSource.class)));
+        context.withPropertyValues("metadata.tmdb.enabled=true","TMDB_READ_ACCESS_TOKEN=synthetic-token","metadata.person.provider=none")
+            .run(c -> assertTrue(c.getBean(PersonCreditsSource.class).searchPerson("[假資料] 林雨晴").isEmpty()));
+    }
+    @Test void defaultDoesNotExposeFixtureActorsAndUnknownProvidersFailAtStartup() {
+        context.run(c -> assertTrue(c.getBean(PersonCreditsSource.class).searchPerson("[假資料] 林雨晴").isEmpty()));
+        context.withPropertyValues("metadata.person.provider=typo").run(c -> assertNotNull(c.getStartupFailure()));
+    }
 }
