@@ -15,6 +15,7 @@
 | TMDB 翻譯自動匯入 | 已合併（2026-12-01）；真實匯入 500／500 部完成（2026-12-02，A 的 #39 合併後重跑） | `B/tmdb-translations-import`，PR #30 |
 | 涵蓋率與準確度檢查 | 已合併（2026-12-02）；摘要在 `coverage.md`，人工資料已分標準答案與補缺漏 | `B/alias-coverage`，PR #35；`B/coverage-complete`，PR #42 |
 | 演員找影集 | 已合併（2026-12-01）；等 A 接進搜尋服務（Issue #34，A 併入 #37 的 PR 2）；Bean 已合併（2026-12-02） | `B/actor-search`，PR #32；`B/person-config`，PR #38 |
+| 相關關鍵字（demo 第 4 階段） | 實作與假資料測試完成，已推分支、尚未開 PR；說明在 `related-keywords.md` | `B/related-keywords` |
 | 第 2 階段（測試案例、報告段落） | 未開始 | — |
 
 ## PR 與測試
