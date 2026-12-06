@@ -19,6 +19,15 @@ public final class ResultVerifier {
         private final Map<String,Set<Long>> ids=new HashMap<>();
         private final Map<Long,Set<String>> names=new HashMap<>();
         private final Map<Long,String> originals=new HashMap<>();
+        private final Map<String,Set<Long>> localDocuments=new HashMap<>();
+        private static String documentKey(String url,String title,String body) { return url+"\u0000"+title+"\u0000"+body; }
+        private void localDocument(MetadataDocument document,long tmdbId) {
+            localDocuments.computeIfAbsent(documentKey(document.url(),document.title(),document.body()),k -> new HashSet<>()).add(tmdbId);
+        }
+        public SearchResult localResult(SearchResult row) {
+            var ids=localDocuments.getOrDefault(documentKey(row.url(),row.title(),row.snippet()),Set.of());
+            return row.withSeriesId(ids.size()==1?ids.iterator().next():null);
+        }
         public Catalog() {}
         public void add(long id,String title) {
             if(title==null || title.isBlank()) return;
@@ -56,6 +65,8 @@ public final class ResultVerifier {
                 var store=new PopularCatalogStore(Path.of(database),500,false,Clock.systemUTC());
                 var snapshot=store.snapshot();
                 snapshot.series().forEach(s -> { c.add(s.id(),s.originalTitle()); c.countries.put(s.id(),s.originCountry()); });
+                for(var document:snapshot.documents()) for(var series:snapshot.series())
+                    if(document.seriesId()==series.id() && ("tmdb:tv:"+series.id()).equals(series.externalId())) c.localDocument(document,series.id());
                 snapshot.aliases().forEach(a -> c.add(a.alias().seriesId(),a.alias().title()));
                 store.entries().forEach(e -> c.add(e.id(),e.displayTitle()));
                 PopularTranslationStore.load(store).forEach(t -> c.add(t.seriesId(),t.title()));
@@ -84,7 +95,15 @@ public final class ResultVerifier {
 
     /** PASS enters formal results; REJECT and PENDING do not. PENDING means "maybe, but no distinguishing evidence". */
     public enum Verdict { PASS, REJECT, PENDING }
-    public record Decision(Verdict verdict,String reason) {}
+    public record Decision(Verdict verdict,String reason,Long seriesId) {
+        public Decision(Verdict verdict,String reason) { this(verdict,reason,null); }
+    }
+    private final Map<SearchResult,Set<Long>> passed=new ConcurrentHashMap<>();
+    /** Per-search evidence from completed verification, never a fresh lookup or URL/title inference. */
+    public SearchResult verifiedResult(SearchResult row) {
+        var ids=passed.getOrDefault(row,Set.of());
+        return row.withSeriesId(ids.size()==1?ids.iterator().next():null);
+    }
 
     static final int MAX_PENDING_REASONS=10;
     /** Hosts whose pages are word definitions, never evidence for a TV identity. */
@@ -126,7 +145,12 @@ public final class ResultVerifier {
 
     /** C's boolean contract: only PASS is identity evidence. PENDING reasons are kept for diagnostics. */
     public boolean verify(VerificationQuery context,SearchResult row) {
-        return decide(context,row).verdict()==Verdict.PASS;
+        var decision=decide(context,row);
+        if(decision.verdict()!=Verdict.PASS) return false;
+        passed.compute(row,(key,old) -> {
+            var ids=new HashSet<Long>(old==null?Set.of():old); ids.add(decision.seriesId()); return Set.copyOf(ids);
+        });
+        return true;
     }
 
     /** Pending reasons seen by this verifier, in order, without duplicates. */
@@ -150,7 +174,7 @@ public final class ResultVerifier {
         if(host!=null && (host.equals("www.themoviedb.org") || host.equals("themoviedb.org"))) {
             String path=URI.create(row.url()).getPath();
             if(path.matches("/tv/[0-9]+(?:-[^/]*)?/?"))
-                return path.matches("/tv/"+id+"(?:-[^/]*)?/?") ? new Decision(Verdict.PASS,"TMDB TV ID 相符")
+                return path.matches("/tv/"+id+"(?:-[^/]*)?/?") ? new Decision(Verdict.PASS,"TMDB TV ID 相符",id)
                     : reject("TMDB TV ID 不符");
         }
         var names=new HashSet<>(catalog.names(id));
@@ -169,13 +193,13 @@ public final class ResultVerifier {
         Set<Integer> years=premiereYears(text,matched);
         OptionalInt expectedYear=extraYears.containsKey(id) ? OptionalInt.of(extraYears.get(id)) : catalog.year(id);
         if(expectedYear.isPresent() && !years.isEmpty()) {
-            return years.contains(expectedYear.getAsInt()) ? new Decision(Verdict.PASS,"首播年份相符")
+            return years.contains(expectedYear.getAsInt()) ? new Decision(Verdict.PASS,"首播年份相符",id)
                 : reject("首播年份不符（網頁 "+years+"，預期 "+expectedYear.getAsInt()+"）");
         }
         boolean shared=matched.stream().anyMatch(n -> { var owners=new HashSet<>(catalog.ids(n)); owners.addAll(extraOwners.getOrDefault(n,Set.of())); return owners.size()>1 || (!owners.isEmpty() && !owners.contains(id)); });
         if(shared) return pending(years.isEmpty() ? "同名作品，網頁沒有首播年份或 TV ID 可區別"
             : "同名作品，缺少可比對的首播年份",host);
-        return new Decision(Verdict.PASS,"劇名相符");
+        return new Decision(Verdict.PASS,"劇名相符",id);
     }
 
     /** Years written as this work's premiere: right after the title in parentheses, or an explicit premiere phrase. */

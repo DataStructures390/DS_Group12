@@ -52,6 +52,7 @@ class OfflineFixtureModesIntegrationTest {
             .andExpect(jsonPath("$.aiCandidates[0].candidate").value("[假資料] 港口日記"))
             .andExpect(jsonPath("$.aiCandidates[0].label",containsString("AI 推測")))
             .andExpect(jsonPath("$.aiCandidates[0].results.length()",greaterThan(0)))
+            .andExpect(jsonPath("$.aiCandidates[0].results[*].result.seriesId",everyItem(is(900101))))
             .andExpect(jsonPath("$.aiCandidates[0].results[*].result.url",everyItem(startsWith("https://drama.example/"))))
             .andExpect(jsonPath("$.aiNotice",containsString("[假資料]")))
             .andExpect(jsonPath("$.diagnostics.aiRequests").value(0))

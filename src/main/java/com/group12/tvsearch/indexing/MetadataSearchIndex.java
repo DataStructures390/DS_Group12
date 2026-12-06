@@ -23,9 +23,14 @@ public class MetadataSearchIndex {
     private final RankingAlgorithm ranking = new RankingAlgorithm();
     private final ResultMerger merger = new ResultMerger();
     private volatile Snapshot snapshot;
+    private final Map<Long,Long> checkedIds;
 
     public MetadataSearchIndex(SqliteMetadataRepository repository) throws SQLException {
+        this(repository,Map.of());
+    }
+    public MetadataSearchIndex(SqliteMetadataRepository repository,Map<Long,Long> checkedIds) throws SQLException {
         this.repository = repository;
+        this.checkedIds=Map.copyOf(checkedIds);
         rebuild();
     }
 
@@ -33,9 +38,14 @@ public class MetadataSearchIndex {
     public synchronized void rebuild() throws SQLException {
         var stored = repository.loadIndexSnapshot();
         Map<Long, String> identity = new HashMap<>();
+        Map<Long,Long> tvIds=new HashMap<>(checkedIds);
         Map<String, Set<Long>> aliasIds = new HashMap<>();
         for (var series : stored.series()) {
             identity.put(series.id(), series.originalTitle());
+            String external=series.externalId();
+            if(external!=null && external.matches("tmdb:tv:[1-9][0-9]*")) try {
+                tvIds.put(series.id(),Long.parseLong(external.substring(8)));
+            } catch(NumberFormatException ignored) { /* Unrepresentable identity stays unconfirmed. */ }
             aliasIds.computeIfAbsent(processor.normalize(series.originalTitle()), k -> new HashSet<>()).add(series.id());
         }
         for (var entry : stored.aliases()) {
@@ -57,7 +67,7 @@ public class MetadataSearchIndex {
         Map<String, Set<Long>> immutableAliasIds = new HashMap<>();
         aliasIds.forEach((title, ids) -> immutableAliasIds.put(title, Set.copyOf(ids)));
         snapshot = new Snapshot(index, Map.copyOf(documents), Map.copyOf(terms),
-            Map.copyOf(identityTerms), Map.copyOf(immutableAliasIds));
+            Map.copyOf(identityTerms), Map.copyOf(immutableAliasIds),Map.copyOf(tvIds));
     }
 
     public SearchResponse search(String query, int limit, ResultCategory category) {
@@ -75,7 +85,7 @@ public class MetadataSearchIndex {
             if (!exact.isEmpty() && !exact.contains(d.seriesId())) continue;
             candidates.add(new SearchResult(d.url(), d.title(), d.body(), "PERSISTED_LOCAL", d.category(),
                 coverage(queryTerms, current.terms().get(id)),
-                coverage(queryTerms, current.identityTerms().getOrDefault(d.seriesId(), Set.of())), 0, 0));
+                coverage(queryTerms, current.identityTerms().getOrDefault(d.seriesId(), Set.of())), 0, 0).withSeriesId(current.tvIds().get(d.seriesId())));
         }
         return new SearchResponse(query, candidates.isEmpty() ? "NO_RESULTS" : "PERSISTED_LOCAL_RESULTS",
             "本地 SQLite 文件與有證據的別名索引；不是即時網頁結果，內容授權依資料庫紀錄。",
@@ -89,5 +99,5 @@ public class MetadataSearchIndex {
 
     private record Snapshot(InvertedIndex index, Map<String, MetadataDocument> documents,
                              Map<String, Set<String>> terms, Map<Long, Set<String>> identityTerms,
-                             Map<String, Set<Long>> aliasIds) {}
+                             Map<String, Set<Long>> aliasIds,Map<Long,Long> tvIds) {}
 }

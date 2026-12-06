@@ -10,7 +10,18 @@ public record SearchResult(
         double keywordRelevance, double seriesRelevance,
         double sourceRelevance, double freshness,
         @JsonIgnore PageContent pageContent, Integer originalRank, String originalQuery,
-        KeywordEvidence keywordEvidence) {
+        KeywordEvidence keywordEvidence, Long seriesId) {
+    /** Preserve the former full constructor; raw provider rows have no verified identity. */
+    public SearchResult(String url,String title,String snippet,String source,ResultCategory category,
+            double keywordRelevance,double seriesRelevance,double sourceRelevance,double freshness,
+            PageContent pageContent,Integer originalRank,String originalQuery,KeywordEvidence keywordEvidence) {
+        this(url,title,snippet,source,category,keywordRelevance,seriesRelevance,sourceRelevance,freshness,
+            pageContent,originalRank,originalQuery,keywordEvidence,null);
+    }
+    public SearchResult withSeriesId(Long id) {
+        return new SearchResult(url,title,snippet,source,category,keywordRelevance,seriesRelevance,sourceRelevance,
+            freshness,pageContent,originalRank,originalQuery,keywordEvidence,id);
+    }
     /** Preserve existing callers; absent source metadata stays null. */
     public SearchResult(String url, String title, String snippet, String source, ResultCategory category,
             double keywordRelevance, double seriesRelevance, double sourceRelevance, double freshness) {
