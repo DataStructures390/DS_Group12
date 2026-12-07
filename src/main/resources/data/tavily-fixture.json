@@ -141,6 +141,26 @@
           "raw_content": "[假資料] 港口日記 performer character theme 通用欄位樣本，不是真實作品。"
         }
       ]
+    },
+    "[假資料] 動畫查詢": {
+      "results": [
+        {
+          "title": "[假資料] 動畫查詢（動畫）",
+          "url": "https://extension.example/animation",
+          "content": "[假資料] 自寫範圍外分類示範，不是真實作品或評論。",
+          "raw_content": "[假資料] 動畫分類測試。"
+        }
+      ]
+    },
+    "[假資料] 電影查詢": {
+      "results": [
+        {
+          "title": "[假資料] 電影查詢（電影）",
+          "url": "https://extension.example/movie",
+          "content": "[假資料] 自寫範圍外分類示範，不是真實作品或評論。",
+          "raw_content": "[假資料] 電影分類測試。"
+        }
+      ]
     }
   }
 }

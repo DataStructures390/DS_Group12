@@ -53,7 +53,7 @@ public class DefaultSearchService implements SearchService {
         var top=response.results().stream().map(ScoredSearchResult::result).toList();
         return new SearchResponse(response.query(),response.status(),response.message(),response.results(),
             response.aiCandidates(),response.aiNotice(),response.trace(),response.actor(),response.diagnostics(),
-            response.seriesCandidates(),relatedKeywords.relatedKeywords(response.query(),top));
+            response.seriesCandidates(),relatedKeywords.relatedKeywords(response.query(),top),response.outOfScope());
     }
     /** Results kept per confirmed AI candidate; the formal list keeps the requested limit. */
     static final int MAX_AI_CANDIDATE_RESULTS = 3;

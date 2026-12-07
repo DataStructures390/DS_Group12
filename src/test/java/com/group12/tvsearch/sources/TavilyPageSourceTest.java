@@ -22,6 +22,7 @@ class TavilyPageSourceTest {
     private final AtomicReference<String> authorization=new AtomicReference<>();
     private final AtomicReference<String> method=new AtomicReference<>(), contentType=new AtomicReference<>();
     private final ObjectMapper json=new ObjectMapper();
+    private final List<Integer> batches=new java.util.concurrent.CopyOnWriteArrayList<>();
     private volatile int httpStatus=200;
     private volatile String responseBody=null;
     private volatile long headerDelay=0, bodyDelay=0;
@@ -35,10 +36,11 @@ class TavilyPageSourceTest {
             method.set(exchange.getRequestMethod()); contentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
             authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
             var input=json.readTree(exchange.getRequestBody()); payload.set(input);
+            if(input.path("urls").isArray()) batches.add(input.path("urls").size());
             String body=responseBody;
             if (body==null) body=exchange.getRequestURI().getPath().equals("/extract")
-                ? "{\"results\":[{\"url\":\""+input.path("urls").get(0).asText()+"\",\"raw_content\":\"[假資料] page text\"}],\"usage\":{\"credits\":0}}"
-                : "{\"results\":[\"https://drama.example/\",\"https://drama.example/a\",\"https://drama.example/a#part\",\"https://other.example/\",\"https://drama.example/b\"],\"usage\":{\"credits\":1}}";
+                ? "{\"results\":[{\"url\":\""+input.path("urls").get(0).asText()+"\",\"raw_content\":\"[假資料] page text\"}]}"
+                : "{\"results\":[\"https://drama.example/\",\"https://drama.example/a\",\"https://drama.example/a#part\",\"https://other.example/\",\"https://drama.example/b\"]}";
             try {
                 Thread.sleep(headerDelay);
                 if (httpStatus==302) exchange.getResponseHeaders().set("Location",endpoint+"other");
@@ -60,6 +62,7 @@ class TavilyPageSourceTest {
     private TavilyPageSource source(int budget) { return source(KEY,budget,Duration.ofSeconds(2),Duration.ofSeconds(300),Clock.systemUTC()); }
 
     @Test void extractUsesBasicSingleUrlAndDoesNotInventMissingTitle() {
+        responseBody="{\"results\":[{\"url\":\"https://drama.example/\",\"raw_content\":\"[假資料] page text\"}],\"usage\":{\"credits\":0}}";
         var source=source(3); var page=source.content(ROOT).orElseThrow();
         assertEquals(ROOT,page.url()); assertEquals("",page.title()); assertEquals("[假資料] page text",page.text());
         assertEquals("POST",method.get()); assertEquals("application/json",contentType.get());
@@ -68,7 +71,7 @@ class TavilyPageSourceTest {
         assertEquals(1,body.path("urls").size()); assertEquals("basic",body.path("extract_depth").asText());
         assertEquals("text",body.path("format").asText()); assertTrue(body.path("include_usage").asBoolean());
         assertFalse(body.has("query")); assertFalse(body.path("include_images").asBoolean());
-        assertEquals(1,source.status().reservedCredits()); assertEquals(1,source.status().usageReports());
+        assertEquals(0,source.status().reservedCredits()); assertEquals(1,source.status().usageReports());
         assertEquals(0,source.status().reportedCredits().intValue());
     }
     @Test void mapIsOneLevelBoundedAndFiltersExternalDuplicateAndRootUrls() {
@@ -82,7 +85,7 @@ class TavilyPageSourceTest {
     }
     @Test void budgetIsSharedByExtractAndMapAndUnknownUsageDoesNotRefundReservations() {
         var source=source(3);
-        assertTrue(source.content(ROOT).isPresent()); // 1 reserved, server reports 0
+        assertTrue(source.content(ROOT).isPresent()); // 1 reserved, no usage report
         source.childLinks(ROOT,20); // 2 reserved
         assertTrue(source.content(ROOT+"another").isEmpty());
         assertEquals(2,calls.get()); assertEquals(3,source.status().reservedCredits());
@@ -187,5 +190,54 @@ class TavilyPageSourceTest {
         responseBody="{\"results\":[{\"url\":\"https://drama.example/a\"}]}";
         var source=source(3); assertTrue(source.childLinks(ROOT,1).isEmpty());
         assertNotNull(source.status().problem()); source.childLinks(ROOT,1); assertEquals(2,calls.get());
+    }
+
+    @Test void officialUsageRefundsTheExcessReservationAndAllowsAnotherRequest() {
+        responseBody="{\"results\":[],\"usage\":{\"credits\":0}}";
+        var source=source(1);
+        source.childLinks(ROOT,10); source.childLinks(ROOT+"other",10);
+        assertEquals(2,calls.get()); assertEquals(0,source.status().reservedCredits());
+        assertEquals(2,source.status().usageReports());
+    }
+    @Test void batchExtractUsesOneRequestAndSharesSuccessfulPagesWithTheSinglePageCache() {
+        responseBody="{\"results\":[{\"url\":\"https://drama.example/a\",\"raw_content\":\"[假資料] a\"},"
+            +"{\"url\":\"https://drama.example/b\",\"raw_content\":\"[假資料] b\"}]}";
+        var source=source(1);
+        var pages=source.contents(List.of(ROOT+"a",ROOT+"b",ROOT+"a#duplicate"));
+        assertEquals(2,pages.size()); assertEquals(1,calls.get());
+        assertEquals(2,payload.get().path("urls").size());
+        assertTrue(source.content(ROOT+"a").isPresent()); assertEquals(1,calls.get());
+        assertEquals(2,source.contents(List.of(ROOT+"b",ROOT+"a")).size()); assertEquals(1,calls.get());
+        assertTrue(source.contents(List.of(ROOT+"new")).isEmpty()); assertEquals(1,calls.get());
+    }
+
+    @Test void fractionalOfficialUsageIsSummedExactlyBeforeRoundingThePublicCounter() {
+        responseBody="{\"results\":[],\"usage\":{\"credits\":0.2}}";
+        var source=source(2); source.childLinks(ROOT,10); source.childLinks(ROOT+"b",10);
+        assertEquals(2,calls.get()); assertEquals(1,source.status().reservedCredits());
+        assertEquals(0,new java.math.BigDecimal("0.4").compareTo(source.status().reportedCredits()));
+    }
+    @Test void unexpectedlyHigherOfficialUsageIsAccountedAndBlocksTheNextRequest() {
+        responseBody="{\"results\":[],\"usage\":{\"credits\":2}}";
+        var source=source(1); source.childLinks(ROOT,10); source.childLinks(ROOT+"b",10);
+        assertEquals(1,calls.get()); assertEquals(2,source.status().reservedCredits());
+    }
+    @Test void invalidUsageCannotRefundTheReservation() {
+        for(String value:List.of("-1","\"0\"","null")) {
+            responseBody="{\"results\":[],\"usage\":{\"credits\":"+value+"}}";
+            var source=source(1); int before=calls.get();
+            source.childLinks(ROOT,10); source.childLinks(ROOT+"b",10);
+            assertEquals(before+1,calls.get()); assertEquals(1,source.status().reservedCredits());
+            assertEquals(0,source.status().usageReports());
+        }
+    }
+    @Test void batchReservationUsesFiveUrlsPerCreditAndChunksNeverExceedTwenty() {
+        var source=source(1);
+        var six=java.util.stream.IntStream.range(0,6).mapToObj(i -> ROOT+"p"+i).toList();
+        assertTrue(source.contents(six).isEmpty()); assertEquals(0,calls.get());
+        var large=source(10);
+        large.contents(java.util.stream.IntStream.range(0,21).mapToObj(i -> ROOT+"p"+i).toList());
+        assertEquals(List.of(20,1),batches); assertEquals(2,calls.get());
+        assertEquals(5,large.status().reservedCredits());
     }
 }

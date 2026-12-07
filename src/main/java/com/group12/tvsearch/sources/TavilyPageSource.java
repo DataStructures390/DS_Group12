@@ -21,7 +21,8 @@ public final class TavilyPageSource implements PageSource {
     private final String key;
     private final Duration timeout;
     private final int maxCredits;
-    private final AtomicInteger reserved = new AtomicInteger(), requests = new AtomicInteger(), reports = new AtomicInteger();
+    private final AtomicReference<BigDecimal> reserved=new AtomicReference<>(BigDecimal.ZERO);
+    private final AtomicInteger requests = new AtomicInteger(), reports = new AtomicInteger();
     private final AtomicReference<BigDecimal> reported = new AtomicReference<>(BigDecimal.ZERO);
     private final AtomicReference<String> problem = new AtomicReference<>();
     private final ObjectMapper json = new ObjectMapper();
@@ -44,18 +45,18 @@ public final class TavilyPageSource implements PageSource {
     public Status status() {
         String reason=problem.get();
         if (!configured()) reason="尚未設定 Tavily 金鑰（TAVILY_API_KEY），網頁內容來源未連接。";
-        else if (reserved.get() >= maxCredits) reason="網頁內容額度已用完，停止新的 Extract／Map 請求。";
-        return new Status(requests.get(), reserved.get(), maxCredits, reported.get(), reports.get(), reason);
+        else if (reserved.get().compareTo(BigDecimal.valueOf(maxCredits))>=0) reason="網頁內容額度已用完，停止新的 Extract／Map 請求。";
+        return new Status(requests.get(), reserved.get().min(BigDecimal.valueOf(Integer.MAX_VALUE)).setScale(0,java.math.RoundingMode.CEILING).intValue(), maxCredits, reported.get(), reports.get(), reason);
     }
     private boolean configured() { return !key.isEmpty() && key.chars().allMatch(c -> c>0x20 && c<0x7f); }
     private boolean reserve(int amount) {
         while (true) {
-            int used=reserved.get();
-            if (amount > maxCredits-used) return false;
-            if (reserved.compareAndSet(used, used+amount)) return true;
+            BigDecimal used=reserved.get(), next=used.add(BigDecimal.valueOf(amount));
+            if(next.compareTo(BigDecimal.valueOf(maxCredits))>0) return false;
+            if(reserved.compareAndSet(used,next)) return true;
         }
     }
-    public Optional<PageContent> content(String url) {
+    public synchronized Optional<PageContent> content(String url) {
         var normalized=PageUrls.normalize(url);
         if (normalized.isEmpty()) { problem.set("網址格式無效，未發出內容請求。"); return Optional.empty(); }
         try {
@@ -63,19 +64,45 @@ public final class TavilyPageSource implements PageSource {
             problem.set(read.problem()); return read.value();
         } catch (RuntimeException e) { problem.set("網頁內容暫時無法使用，未重試。"); return Optional.empty(); }
     }
+    @Override public synchronized Map<String,PageContent> contents(List<String> urls) {
+        var normalized=new LinkedHashSet<String>();
+        if(urls!=null) for(String url:urls) PageUrls.normalize(url).ifPresent(normalized::add);
+        var pages=new LinkedHashMap<String,PageContent>(); var missing=new ArrayList<String>();
+        for(String url:normalized) {
+            var cached=contents.peek(url);
+            if(cached.isPresent() && cached.get().value().isPresent()) pages.put(url,cached.get().value().get());
+            else missing.add(url);
+        }
+        String failure=null;
+        for(int start=0;start<missing.size();start+=20) {
+            var read=extractMany(missing.subList(start,Math.min(start+20,missing.size())));
+            if(read.problem()!=null && failure==null) failure=read.problem();
+            read.value().forEach((url,page) -> { pages.put(url,page); contents.put(url,new Read<>(Optional.of(page),null)); });
+        }
+        problem.set(failure);
+        var ordered=new LinkedHashMap<String,PageContent>();
+        normalized.forEach(url -> { if(pages.containsKey(url)) ordered.put(url,pages.get(url)); });
+        return Collections.unmodifiableMap(ordered);
+    }
     private Read<Optional<PageContent>> extract(String url) {
+        var read=extractMany(List.of(url));
+        return new Read<>(Optional.ofNullable(read.value().get(url)),read.problem());
+    }
+    private Read<Map<String,PageContent>> extractMany(List<String> urls) {
         try {
-            var payload=json.createObjectNode(); payload.putArray("urls").add(url);
-            payload.put("extract_depth", "basic"); payload.put("format", "text"); payload.put("include_images", false);
-            payload.put("timeout", Math.max(1, Math.min(60, timeout.toSeconds())));
-            var body=post(extract, payload, 1);
-            for (var item:body.path("results")) {
-                if (!PageUrls.normalize(item.path("url").asText()).filter(url::equals).isPresent()) continue;
-                if (item.path("raw_content").isTextual() && !item.path("raw_content").asText().isBlank())
-                    return new Read<>(Optional.of(new PageContent(url, item.path("title").asText(""), item.path("raw_content").asText())), null);
+            var payload=json.createObjectNode(); var list=payload.putArray("urls"); urls.forEach(list::add);
+            payload.put("extract_depth","basic"); payload.put("format","text"); payload.put("include_images",false);
+            payload.put("timeout",Math.max(1,Math.min(60,timeout.toSeconds())));
+            var body=post(extract,payload,(urls.size()+4)/5);
+            var pages=new LinkedHashMap<String,PageContent>();
+            for(var item:body.path("results")) {
+                var url=PageUrls.normalize(item.path("url").asText());
+                if(url.isEmpty() || !urls.contains(url.get())) continue;
+                if(item.path("raw_content").isTextual() && !item.path("raw_content").asText().isBlank())
+                    pages.putIfAbsent(url.get(),new PageContent(url.get(),item.path("title").asText(""),item.path("raw_content").asText()));
             }
-            return new Read<>(Optional.empty(), "取不到這頁的文字內容，未重試。");
-        } catch (PageFailure e) { return new Read<>(Optional.empty(), e.getMessage()); }
+            return new Read<>(Collections.unmodifiableMap(pages),pages.size()==urls.size()?null:"部分網頁取不到文字內容，未重試。");
+        } catch(PageFailure e) { return new Read<>(Map.of(),e.getMessage()); }
     }
     public List<String> childLinks(String rootUrl, int limit) {
         if (limit<=0) return List.of();
@@ -121,11 +148,14 @@ public final class TavilyPageSource implements PageSource {
             byte[] bytes=response.body();
             if (bytes==null || bytes.length>2_000_000) throw new PageFailure("Tavily 網頁內容回應過大，已略過。");
             var body=json.readTree(bytes);
-            if (body==null || !body.path("results").isArray()) throw new PageFailure("Tavily 網頁內容回應格式異常。");
+            if (body==null) throw new PageFailure("Tavily 網頁內容回應格式異常。");
             var usage=body.path("usage").path("credits");
             if (usage.isNumber() && usage.decimalValue().signum()>=0) {
-                reported.updateAndGet(n -> n.add(usage.decimalValue())); reports.incrementAndGet();
+                var actual=usage.decimalValue();
+                reserved.updateAndGet(n -> n.add(actual).subtract(BigDecimal.valueOf(credits)).max(BigDecimal.ZERO));
+                reported.updateAndGet(n -> n.add(actual)); reports.incrementAndGet();
             }
+            if(!body.path("results").isArray()) throw new PageFailure("Tavily 網頁內容回應格式異常。");
             return body;
         } catch (IOException | ExecutionException | TimeoutException e) { throw new PageFailure("Tavily 網頁內容逾時、連線失敗或格式異常，未重試。"); }
         catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new PageFailure("網頁內容請求已中斷，未重試。"); }

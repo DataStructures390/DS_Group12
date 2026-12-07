@@ -1,5 +1,7 @@
 # C 交付報告與報告段落
 
+期末報告正文請見 [搜尋補救流程與網站樹排名](report-sections.md)（2026-12-05）；下方為按日期保留的交付與驗證紀錄。
+
 ## 2026-12-05：接上 contentAvailable（#73 後續）
 
 SiteScorer 改用公開 SiteNode 的五參數建構子，逐層傳入 contentAvailable，移除標題占位文字。

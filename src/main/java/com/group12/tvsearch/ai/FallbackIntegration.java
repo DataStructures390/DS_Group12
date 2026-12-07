@@ -79,12 +79,19 @@ public final class FallbackIntegration {
             .filter(c -> !c.results().isEmpty()).toList();
         var d=loaded.hit() ? new SearchDiagnostics(0,0,0,1,true,0) : response.diagnostics();
         String status=category!=null && results.isEmpty() && response.status().endsWith("RESULTS") ? "NO_RESULTS" : response.status();
-        String message=response.message()+(loaded.hit()?"（重用尚未到期的搜尋快照，未發出新的網頁請求。）":"");
-        return new SearchResponse(query,status,message,results,candidates,response.aiNotice(),response.trace(),response.actor(),d,response.seriesCandidates());
+        String baseMessage=results.isEmpty() && !response.outOfScope().isEmpty() && !response.results().isEmpty()
+            ? OutOfScopeCollector.EMPTY_MESSAGE:response.message();
+        String message=baseMessage+(loaded.hit()?"（重用尚未到期的搜尋快照，未發出新的網頁請求。）":"");
+        return new SearchResponse(query,status,message,results,candidates,response.aiNotice(),response.trace(),response.actor(),d,response.seriesCandidates(),response.relatedKeywords(),response.outOfScope());
     }
 
     private SearchResponse local(String q) {
-        if(popular.isPresent()) return popular.get().search(q,50,null);
+        if(popular.isPresent()) {
+            var r=popular.get().search(q,50,null);
+            return new SearchResponse(r.query(),r.status(),r.message(),r.results().stream()
+                .map(row -> new ScoredSearchResult(catalog.localResult(row.result()),row.score())).toList(),
+                r.aiCandidates(),r.aiNotice(),r.trace(),r.actor(),r.diagnostics(),r.seriesCandidates(),r.relatedKeywords());
+        }
         if(curated.isPresent()) return curated.get().search(q,50,null);
         var rows=local==null ? List.<SearchResult>of() : local.search(processor.normalize(q));
         return new SearchResponse(q,rows.isEmpty()?"NO_LIVE_SEARCH":"LOCAL_DEMO_RESULTS",
@@ -101,6 +108,7 @@ public final class FallbackIntegration {
         var actors=people instanceof TmdbPersonCreditsSource ? new ActorSearchAdapter(scopedPeople,catalog)
             : new ActorSearchAdapter(scopedPeople,catalog,actorRecognizer,actorFinder);
         var verifier=new ResultVerifier(catalog,scopedTmdb);
+        var extensions=new OutOfScopeCollector();
         var initial=local(query);
         if(initial.status().equals("CATALOG_EXPIRED")) return initial;
         Set<Long> localKnown=catalog.ids(query);
@@ -133,6 +141,7 @@ public final class FallbackIntegration {
             var outcome=web.searchOutcome(term,50);
             webCalls.addAndGet(outcome.requests()); if(outcome.cacheHit()) hits.incrementAndGet();
             if(outcome.failed()) { problem.set(outcome.problem()); throw new IllegalStateException("網頁搜尋無法使用。"); }
+            extensions.fetched(outcome.results());
             var rows=new ArrayList<>(localRows); rows.addAll(outcome.results());
             return new ResultMerger().deduplicate(rows);
         };
@@ -149,20 +158,24 @@ public final class FallbackIntegration {
             return recognition;
         },term -> actors.matches(),
             (context,row) -> {
-                try { return verifier.verify(chosenId==null?context:
-                    new VerificationQuery(context.originalQuery(),context.query(),context.stage(),chosenId),row); }
+                try {
+                    boolean accepted=verifier.verify(chosenId==null?context:
+                        new VerificationQuery(context.originalQuery(),context.query(),context.stage(),chosenId),row);
+                    if(!accepted) extensions.unverified(row);
+                    return accepted;
+                }
                 catch(TmdbAccessException e) { problem.set("影集驗證暫時無法使用。"); throw e; }
             },(name,candidate) -> actors.participation(candidate,verifier),new AiFallbackAdapter(ai,aiCalls::addAndGet,problem::set));
         var outcome=new FallbackEngine(policy,ports).search(new Request(engineQuery,null,known.isEmpty(),50));
         var actor=actorState.get();
-        var formal=new ArrayList<SearchResult>(); outcome.results().forEach(r -> formal.add(r.result()));
+        var formal=new ArrayList<SearchResult>(); outcome.results().forEach(r -> formal.add(verifier.verifiedResult(r.result())));
         // Self-authored demo documents stay explicitly synthetic, never evidence for a real TV identity.
         initial.results().stream().map(ScoredSearchResult::result).filter(r -> r.source().equals("LOCAL_DEMO")).forEach(formal::add);
         // A provider error must not hide usable local candidates that C could not inspect after an exception.
         if(outcome.status()==Status.PROVIDER_ERROR || outcome.status()==Status.TIMEOUT)
             initial.results().stream().map(ScoredSearchResult::result)
-                .filter(r -> verifier.verify(new VerificationQuery(query,query,Stage.ORIGINAL,null),r)).forEach(formal::add);
-        var candidates=outcome.aiCandidates().stream().map(c -> new AiCandidateResult(c.query(),c.label(),c.results(),
+                .filter(r -> verifier.verify(new VerificationQuery(query,query,Stage.ORIGINAL,null),r)).map(verifier::verifiedResult).forEach(formal::add);
+        var candidates=outcome.aiCandidates().stream().map(c -> new AiCandidateResult(c.query(),c.label(),c.results().stream().map(row -> new ScoredSearchResult(verifier.verifiedResult(row.result()),row.score())).toList(),
             actor.selectedPersonId()==null?"":c.participation().label())).toList();
         String message=outcome.message()+(problem.get()==null?"":" "+problem.get());
         if(formal.stream().anyMatch(r -> r.source().startsWith("BRAVE") || r.source().startsWith("TAVILY"))) message+=" "+web.resultNotice();
@@ -177,6 +190,9 @@ public final class FallbackIntegration {
         var pendingReasons=verifier.pendingReasons();
         pendingReasons.forEach(reason -> traces.add(new Trace(Stage.VERIFY,query,0,"待確認，未列入正式結果："+reason)));
         if(!pendingReasons.isEmpty()) message+=" 有網頁因同名作品或證據不足待確認，未列入正式結果。";
+        var outOfScope=extensions.results(formal,candidates);
+        if(formal.isEmpty() && !outOfScope.isEmpty()) message=OutOfScopeCollector.EMPTY_MESSAGE
+            +(problem.get()==null?"":" "+problem.get());
         String status=actor.status().equals("INVALID_SELECTION")?"INVALID_SELECTION"
             :outcome.status()==Status.NO_RESULTS && !formal.isEmpty()?"LOCAL_DEMO_RESULTS":outcome.status().name();
         return new SearchResponse(query,status,message,
@@ -184,6 +200,6 @@ public final class FallbackIntegration {
             candidates.isEmpty()?(outcome.status()==Status.PROVIDER_ERROR?"服務未連接，略過 AI 補救。":null)
                 :(ai instanceof FixtureAiSuggester?"[假資料] 離線 AI 候選，未呼叫真實 AI 服務。":"")
                     +"AI 推測與正式結果分開顯示；參演狀態以資料來源確認。",traces,actor,
-            new SearchDiagnostics(webCalls.get(),aiCalls.get(),tmdbCalls.get(),hits.get(),false,outcome.searchCalls()));
+            new SearchDiagnostics(webCalls.get(),aiCalls.get(),tmdbCalls.get(),hits.get(),false,outcome.searchCalls()),List.of(),List.of(),outOfScope);
     }
 }
