@@ -61,4 +61,11 @@ class PageSourceTest {
             assertTrue(source.status().problem().contains("TAVILY_API_KEY"));
         });
     }
+
+    @Test void defaultBatchMethodWorksForUnchangedFixtureAndNoOpImplementations() {
+        var pages=FixturePageSource.fromClasspath().contents(List.of("https://drama.example/","https://drama.example/unavailable"));
+        assertEquals(Set.of("https://drama.example/"),pages.keySet());
+        assertThrows(UnsupportedOperationException.class,()->pages.clear());
+        assertTrue(new NoOpPageSource().contents(List.of("https://drama.example/")).isEmpty());
+    }
 }
