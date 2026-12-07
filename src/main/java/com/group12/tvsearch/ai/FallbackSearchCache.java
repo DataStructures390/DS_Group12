@@ -18,6 +18,18 @@ public final class FallbackSearchCache<K,V> {
         if (ttl.isNegative() || capacity < 1) throw new IllegalArgumentException("快取設定無效。");
         this.ttl=ttl; this.capacity=capacity; this.clock=clock;
     }
+    /** Cache-only access for batch sources; never starts a load. */
+    public synchronized Optional<V> peek(K key) {
+        var entry=entries.get(key);
+        if(entry==null) return Optional.empty();
+        if(!clock.instant().isBefore(entry.expires())) { entries.remove(key); return Optional.empty(); }
+        return Optional.of(entry.value());
+    }
+    public synchronized void put(K key,V value) {
+        if(ttl.isZero()) return;
+        if(!entries.containsKey(key)) while(entries.size()>=capacity) entries.remove(entries.keySet().iterator().next());
+        entries.put(key,new Entry<>(value,clock.instant().plus(ttl)));
+    }
     public Loaded<V> get(K key, Supplier<V> loader, Predicate<V> cacheable) {
         if (ttl.isZero()) return new Loaded<>(loader.get(), false);
         CompletableFuture<V> future;

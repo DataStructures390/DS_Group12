@@ -26,17 +26,18 @@ List<String> children = source.childLinks("https://drama.example/", 20);
 
 `none` 不需要金鑰、不會連網；`fixture` 讀 `src/main/resources/fixtures/page-source-fixture.json`。fixture 根為 `https://drama.example/`，共 3 層：根 → series → breaking-bad／dark，另有 leaf 無子連結、unavailable 取不到內容；內文與標題標 [假資料]，全部網址是 .example。
 
-`tavily-live` 只讀 `TAVILY_API_KEY`。建立 bean 或啟動應用不發請求；只有呼叫 content／childLinks 才可能送出 API 請求。本 PR 沒有搜尋流程、排名、網站樹端點或前端接線，預設 none。
+`tavily-live` 只讀 `TAVILY_API_KEY`。建立 bean 或啟動應用不發請求；只有呼叫 content／contents／childLinks 才可能送出 API 請求。本 PR 沒有搜尋流程、排名、網站樹端點或前端接線，預設 none。
 
 ## 官方 API 與 credits
 
 2026-12-03 核對官方 [Extract](https://docs.tavily.com/documentation/api-reference/endpoint/extract) 與 [Map](https://docs.tavily.com/documentation/api-reference/endpoint/map)：
 
-- Extract：POST `/extract`，一次一個 URL，extract_depth=basic、format=text，不提供 query（避免只取重新排序的片段）。
+- Extract：POST `/extract`，單頁或每批最多 20 個 URL，extract_depth=basic、format=text，不提供 query（避免只取重新排序的片段）。
 - Map：POST `/map`，max_depth=1、max_breadth／limit<=20、allow_external=false，指定同 host。Map 沒有 search_depth=basic 參數；不提供 instructions，因此使用一般價而非指令加價。
 - 兩者都送 include_usage=true，Bearer 驗證、固定 API 端點、無分頁、不跟隨 HTTP 重新導向、不直接抓網站，403／429／其他錯誤均不重試。診斷不含金鑰或上游回應內容。
-- 官方計價：Extract basic 每 5 個成功 URL 為 1 credit；Map 無 instructions 時每 10 個成功頁為 1 credit。官方 usage.credits 可能因累積尚未達 5／10 而回 0，不能因 0 就認定沒有成本。
-- 為避免併發或未知失敗成本突破 60，上限採**保守預留**：每個單 URL Extract 預留 1，Map 預留 ceil(limit/10)。發送前原子預留；失敗、逾時或 usage=0 不退回。因此可能比實際 credits 更早停止，不能拿預留數宣稱帳單消耗。
+- 官方計價：Extract basic 每 5 個成功 URL 為 1 credit；Map 無 instructions 時每 10 個成功頁為 1 credit。依每次有效的官方 usage.credits 校正，包括 0 與小數；此欄位是 API 本次回報，不等同最終後台帳單核對。
+- 發送前原子預留：單頁 Extract 為 1，批次 Extract 為 ceil(本批尚未快取的有效網址數/5)，Map 為 ceil(limit/10)。收到有效的非負數 usage.credits 後，以官方值取代該請求原估算；多預留部分立即退回。缺少／負值／字串 usage、HTTP 失敗、連線逾時、無法解析的回應仍保留估算，沒有重試。
+- 帳本用 BigDecimal 累加官方小數與未完成／未回報請求的估算，並以該精確總和判斷能否發下一個請求；不逐次向上取整。Status.reservedCredits 保留既有 int 介面，顯示整個帳本總和的上取整；reportedCredits 保留精確官方回報總和。若官方值高於估算，誠實加計，可能使已完成請求後的帳本高於上限，下一次會被擋下，不隱藏實際差額。
 - `status()` 是程序全域診斷：requests、reservedCredits、maxCredits、reportedCredits、usageReports、problem。reportedCredits 只加總實際取得的 usage 回報；usageReports=0 表示尚未取得用量資料，不能當真實用量為 0。problem 為最近操作／目前設定與額度原因，不是每一個併發請求的獨立錯誤。
 - content 快取鍵為正規化 URL；childLinks 鍵另含 limit（最大 20）。成功內容與成功空子連結快取；失敗不快取。同鍵命中不預留 credits／不新增 HTTP。額度用完仍可讀到未過期快取。
 
@@ -59,3 +60,18 @@ C 的 #70 已合併，FixtureSiteRankingIntegrationTest 現在使用 C 的實際
 先前分支的 685 個測試僅涵蓋 #70 合併前狀態；本次 rebase 後的完整驗證以最新交付數量為準。
 
 Rebase 到 main 7707702（含 #70、#71）後執行 .\mvnw.cmd clean verify：700 個測試全通過，0 failures／errors／skipped；其中 C 的 SiteTreeTest 15 個全通過，C 的程式與測試未修改。全程離線。
+
+
+## C 的批次接法（A/page-credit-fix）
+
+```java
+Map<String, PageContent> pages = pageSource.contents(List.of(
+    "https://drama.example/series/breaking-bad", "https://drama.example/series/dark"));
+// Map 僅含成功頁面，以正規化 URL 為 key；缺 key 代表本次取不到，不捏造內容。
+```
+
+PageSource 的 default contents 逐一呼叫既有 content，所以 C、FixturePageSource 與 NoOpPageSource 不需改就可編譯。TavilyPageSource 覆寫：去除無效 URL／重複與 fragment、先讀單頁共用 TTL 快取，只把尚未快取的網址每 20 個一批送 basic Extract；21 個有效且未快取網址會分 20＋1 兩個請求。Map 與回傳順序依輸入的正規化順序，回傳集合不可修改。
+
+例如 5 個未快取網址只送 1 次 HTTP、預留 1 credit；若官方只回 0.2，立即校正為 0.2（Status 整數顯示 1）；下一個請求仍需有足夠空間預留。部分成功頁面會快取，取不到頁不快取，也不在同次操作中重試。預留不足就不發該批；可能回傳先前已有快取或其他批成功的頁面。單頁 content 與批次 Extract 共用快取並序列化內容載入，避免互相重複取頁；Map 仍共用程序級帳本。HTTP 逾時、2 MB 回應上限、安全診斷與不跟隨重新導向規則不變。
+
+本分支沒有修改 sitetree/，也不會自動把 C 的 BFS 改成批次；C 可在取得同層網址後呼叫 contents，再由回傳 Map 組樹。全部驗證使用 loopback 假伺服器，不發出真實 Tavily 請求。
