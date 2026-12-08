@@ -9,23 +9,65 @@ let activeRequest;
 let collectionExamples = [];
 let submittedQuery = '';
 let selectedPersonId;
+// One status line, four visibly different states: loading, error, empty (no results), notice/ok.
+status.tabIndex = -1;
+function setStatus(text, state) {
+  status.textContent = text;
+  status.dataset.state = state;
+}
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
   if (className) node.className = className;
   return node;
 }
+const FIXTURE_SOURCES = new Set(['BRAVE_FIXTURE', 'TAVILY_FIXTURE']);
+// .example is a reserved domain (RFC 2606): fixture URLs can never open, so never render them as links.
+function isReservedHost(hostname) {
+  return hostname === 'example' || hostname.endsWith('.example');
+}
+function openableUrl(raw) {
+  try {
+    const url = new URL(raw);
+    return ['https:', 'http:'].includes(url.protocol) && !isReservedHost(url.hostname) ? url.href : null;
+  } catch { return null; }
+}
 function safeLink(result) {
   try {
     const url = new URL(result.url, location.origin);
     if (result.source === 'LOCAL_DEMO') return url.origin === location.origin && /^\/demo\/documents\/[a-z0-9-]+$/.test(url.pathname) ? url.href : null;
-    if (result.source === 'BRAVE_FIXTURE') return null;
-    return ['https:', 'http:'].includes(url.protocol) ? url.href : null;
+    if (FIXTURE_SOURCES.has(result.source)) return null;
+    return openableUrl(url.href);
   } catch { return null; }
+}
+function sourceLabel(r) {
+  switch (r.source) {
+    case 'LOCAL_DEMO': return '本地虛構文件';
+    case 'CURATED_LOCAL': return '人工核對 Wikipedia 連結';
+    case 'TMDB_CATALOG': return 'TMDB 影集資料快取';
+    case 'TAVILY': return `Tavily 網頁搜尋 · ${hostOf(r.url)}`;
+    case 'TAVILY_FIXTURE': return `Tavily 假資料（不可開啟）· ${hostOf(r.url)}`;
+    case 'BRAVE': return `Brave 網頁搜尋 · ${hostOf(r.url)}`;
+    case 'BRAVE_FIXTURE': return `Brave 假資料（不可開啟）· ${hostOf(r.url)}`;
+    default: return `其他來源（${r.source}）`;
+  }
 }
 function render(items) {
   results.replaceChildren();
-  for (const item of items) results.append(resultCard(item));
+  items.forEach((item, index) => results.append(resultCard(item, index + 1)));
+}
+function engineOf(source) {
+  if (source.startsWith('TAVILY')) return 'Tavily';
+  if (source.startsWith('BRAVE')) return 'Brave';
+  return '搜尋來源';
+}
+// Demo stage 3: show our re-ranked position next to the search engine's original position.
+function rankComparison(r, rank) {
+  const ours = category ? `此分類重排後第 ${rank} 名` : `重排後第 ${rank} 名`;
+  const line = element('p', undefined, 'rank-compare');
+  line.append(element('span', ours, 'rank-ours'));
+  line.append(element('span', r.originalRank ? `${engineOf(r.source)} 原始第 ${r.originalRank} 名` : '本地資料，沒有搜尋來源名次', 'rank-original'));
+  return line;
 }
 // AI fallback (A/live-foundation): AI-guessed series re-confirmed by web search, kept apart from
 // the formal results and always labelled as a guess. D may restyle this section later.
@@ -46,13 +88,13 @@ function renderAiCandidates(data) {
 function renderFallback(data) {
   const actor = data.actor;
   if (actor && actor.status !== 'NOT_AN_ACTOR') {
-    const section = element('section');
+    const section = element('section', undefined, 'actor-section');
     section.setAttribute('aria-label', '演員搜尋');
     section.append(element('h2', actor.message || '演員搜尋'));
     if (actor.status === 'SEVERAL_ACTORS') for (const person of actor.candidates) {
-      const button = element('button', `${person.name}（ID ${person.personId}）`);
+      const button = element('button', `${person.name}（ID ${person.personId}）`, 'actor-choice');
       button.type = 'button';
-      button.addEventListener('click', () => { selectedPersonId = person.personId; search(submittedQuery, false); });
+      button.addEventListener('click', async () => { selectedPersonId = person.personId; await search(submittedQuery, false); status.focus(); });
       section.append(button);
     }
     for (const series of actor.series || []) section.append(element('p',
@@ -67,16 +109,53 @@ function renderFallback(data) {
     results.append(details);
   }
 }
-function resultCard(item) {
+// Demo stage 4: terms shared by several top-ranked pages; clicking one searches for it.
+function relatedKeywordsSection(keywords) {
+  if (!keywords?.length) return null;
+  const section = element('section', undefined, 'related-keywords');
+  section.setAttribute('aria-label', '相關關鍵字');
+  section.append(element('p', '相關關鍵字（由前幾名網頁內文統計，點一下用這個詞搜尋）', 'meta'));
+  const list = element('div', undefined, 'related-list');
+  for (const keyword of keywords) {
+    const button = element('button', undefined, 'related-chip');
+    button.type = 'button';
+    button.append(keyword.term, element('span', `${keyword.pageCount} 頁`, 'related-count'));
+    button.setAttribute('aria-label', `${keyword.term}，出現在 ${keyword.pageCount} 個網頁，用這個詞搜尋`);
+    button.addEventListener('click', async () => { input.value = keyword.term; await search(); status.focus(); });
+    list.append(button);
+  }
+  section.append(list);
+  return section;
+}
+// Out-of-scope links: never ranked, never counted as results; always labelled as unverified.
+function renderOutOfScope(data) {
+  const items = data.outOfScope || [];
+  if (!items.length) return;
+  const section = element('section', undefined, 'out-of-scope');
+  section.setAttribute('aria-label', '延伸結果（不在收錄範圍）');
+  // The service message already carries the spec's "你可能想找" prompt; keep the heading factual.
+  section.append(element('h2', '延伸結果（不在收錄範圍、未經作品驗證）', 'out-of-scope-heading'));
+  for (const item of items) {
+    const card = element('article', undefined, 'result out-of-scope-item');
+    card.append(element('p', `${item.notice} · ${item.reason} · ${sourceLabel(item)}`, 'meta'));
+    const heading = element('h2');
+    const href = FIXTURE_SOURCES.has(item.source) ? null : openableUrl(item.url);
+    const title = element(href ? 'a' : 'span', item.title);
+    if (href) title.href = href;
+    heading.append(title);
+    card.append(heading);
+    if (item.snippet) card.append(element('p', item.snippet));
+    section.append(card);
+  }
+  results.append(section);
+}
+function resultCard(item, rank) {
   {
     const r = item.result;
     const card = element('article', undefined, 'result');
     const demo = r.source === 'LOCAL_DEMO';
-    const sourceLabel = demo ? '本地虛構文件' : r.source === 'CURATED_LOCAL' ? '人工核對 Wikipedia 連結'
-      : r.source === 'TMDB_CATALOG' ? 'TMDB 影集資料快取'
-      : r.source === 'BRAVE_FIXTURE' ? `Brave 假資料（不可開啟）· ${r.url}`
-      : r.source === 'BRAVE' ? `Brave 網頁搜尋 · ${hostOf(r.url)}` : r.source;
-    card.append(element('p', `${sourceLabel} · ${labels[r.category] || r.category}`, 'meta'));
+    card.append(element('p', `${sourceLabel(r)} · ${labels[r.category] || r.category}`, 'meta'));
+    if (rank) card.append(rankComparison(r, rank));
     const heading = element('h2');
     const href = safeLink(r);
     const title = element(href ? 'a' : 'span', r.title);
@@ -90,6 +169,10 @@ function resultCard(item) {
       `K：查詢詞在索引欄位的覆蓋率；M：查詢詞在${demo ? '虛構劇名與示範別名' : '原名與有出處別名'}的覆蓋率。S/F 缺少可靠資料，以 0 分處理；不代表來源評價低。`));
     if (r.source === 'BRAVE_FIXTURE' || r.source === 'BRAVE') details.append(element('p',
       'K：查詢詞在標題與摘要的覆蓋率；M：查詢詞在標題的覆蓋率；S：依網域的初始來源權重（待校準）；F：依網頁日期，30 天內 100 分，3 年後 0 分。'));
+    const evidence = r.keywordEvidence;
+    if (evidence) details.append(element('p',
+      `K 的關鍵字次數：標題 ${evidence.titleMatches}、摘要 ${evidence.snippetMatches}、內文 ${evidence.bodyMatches}；加權總和 W = 5×標題 + 3×摘要 + 內文 = ${evidence.weightedTotal}。`));
+    if (r.originalRank) details.append(element('p', `原始名次來自 ${engineOf(r.source)} 對「${r.originalQuery}」的搜尋；不同來源查詢的名次不能直接互相比較，去重後也可能缺號。`));
     card.append(details);
     return card;
   }
@@ -151,7 +234,8 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
     panel.replaceChildren();
     panel.hidden = true;
     panel.setAttribute('aria-busy', 'false');
-    status.textContent = '請輸入影集名稱或關鍵字。';
+    setStatus('請輸入影集名稱或關鍵字。', 'notice');
+    resetSiteRanking('');
     results.setAttribute('aria-busy', 'false');
     // Before the first search the status line is hidden, so let the browser point at the box.
     input.value = '';
@@ -160,10 +244,11 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
   }
   if (query !== submittedQuery) selectedPersonId = undefined;
   submittedQuery = query;
+  if (query !== siteQuery) resetSiteRanking(query);
   document.body.classList.add('has-searched');
   if (refreshMetadata) loadSeries(query);
   results.setAttribute('aria-busy', 'true');
-  status.textContent = '正在搜尋…';
+  setStatus(`正在搜尋「${query}」…`, 'loading');
   const params = new URLSearchParams({ q: query, limit: '10' });
   if (category) params.set('category', category);
   if (selectedPersonId) params.set('personId', String(selectedPersonId));
@@ -173,27 +258,115 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
     const data = await response.json();
     if (activeRequest !== request) return;
     render(data.results);
+    const related = relatedKeywordsSection(data.relatedKeywords);
+    if (related) results.prepend(related);
     renderAiCandidates(data);
+    renderOutOfScope(data);
     renderFallback(data);
     // Only plain "nothing matched" statuses get example/category hints; rejected or
     // ambiguous queries and an expired catalog are not fixed by switching category.
     if (!data.results.length && !NO_MATCH_STATUSES.has(data.status)) {
-      status.textContent = data.message;
+      setStatus(data.message, 'notice');
       return;
     }
-    status.textContent = `${data.results.length} 筆結果。${data.message}`;
+    setStatus(`${data.results.length} 筆結果。${data.message}`, data.results.length ? 'ok' : 'empty');
     if (!data.results.length && category) {
       const reset = element('button', '查看全部分類');
       reset.addEventListener('click', () => document.querySelector('[data-category=""]').click());
       results.append(reset);
     }
-    if (!data.results.length) status.textContent += collectionExamples.length
+    // Spec Q10: suggestions only when neither formal results nor out-of-scope links exist.
+    if (!data.results.length && !data.outOfScope?.length) status.textContent += collectionExamples.length
       ? ` 可試試 ${collectionExamples.map(q => '「' + q + '」').join('、')}，或切換分類。`
       : ' 請檢查關鍵字或切換分類。';
   } catch (error) {
-    if (activeRequest === request && error.name !== 'AbortError') status.textContent = '搜尋失敗，請確認服務是否啟動後重試。';
+    if (activeRequest === request && error.name !== 'AbortError') {
+      setStatus(error.message.startsWith('HTTP ')
+        ? `搜尋失敗：搜尋服務回應錯誤（${error.message}），請稍後重試。`
+        : '搜尋失敗：無法連線到搜尋服務，請確認服務已啟動後重試。', 'error');
+      const retry = element('button', '重試', 'retry-button');
+      retry.type = 'button';
+      retry.addEventListener('click', () => search(query, false));
+      results.replaceChildren(retry);
+    }
   } finally { if (activeRequest === request) results.setAttribute('aria-busy', 'false'); }
 }
+// Site ranking (demo stage 2): built only on demand via GET /api/site-ranking, never on every search.
+const sitePanel = document.querySelector('#site-ranking');
+const siteButton = document.querySelector('#site-ranking-button');
+const siteStatus = document.querySelector('#site-ranking-status');
+const siteList = document.querySelector('#site-ranking-list');
+let siteRequest;
+let siteQuery = '';
+function resetSiteRanking(query) {
+  siteRequest?.abort();
+  siteRequest = undefined;
+  siteQuery = query;
+  siteList.replaceChildren();
+  siteList.setAttribute('aria-busy', 'false');
+  siteStatus.textContent = '';
+  siteButton.removeAttribute('aria-disabled');
+  sitePanel.hidden = !query;
+}
+function siteNodeItem(node) {
+  const item = element('li', undefined, 'site-node');
+  const href = openableUrl(node.url);
+  const title = element(href ? 'a' : 'span', node.title || '（沒有標題）', 'site-node-title');
+  if (href) title.href = href;
+  item.append(title);
+  item.append(element('p', node.url, 'site-node-url'));
+  const score = element('p', `本頁分數 ${node.pageScore.toFixed(1)}`, 'meta');
+  if (!node.contentAvailable) score.append(' · ', element('span', '內文未取得', 'site-badge'));
+  item.append(score);
+  if (node.children?.length) {
+    const children = element('ul', undefined, 'site-children');
+    for (const child of node.children) children.append(siteNodeItem(child));
+    item.append(children);
+  }
+  return item;
+}
+function renderSiteRankings(sites) {
+  siteList.replaceChildren();
+  if (!sites.length) {
+    siteStatus.textContent = '這個查詢沒有可建立網站樹的搜尋結果。';
+    return;
+  }
+  siteStatus.textContent = `以前 3 名搜尋結果為根建立網站樹，共 ${sites.length} 個網站。網站分數 = 本頁分數 + 0.5 × 各子網頁小計（後序走訪由下往上加總）。`;
+  const list = element('ol', undefined, 'site-list');
+  sites.forEach((site, index) => {
+    const card = element('li', undefined, 'site-card');
+    card.append(element('p', `第 ${index + 1} 名 · 網站分數 ${site.siteScore.toFixed(1)}`, 'site-rank'));
+    const tree = element('ul', undefined, 'site-tree');
+    tree.append(siteNodeItem(site.root));
+    card.append(tree);
+    list.append(card);
+  });
+  siteList.append(list);
+}
+async function loadSiteRanking() {
+  const query = siteQuery;
+  if (!query || siteButton.getAttribute('aria-disabled') === 'true') return;
+  siteRequest?.abort();
+  const request = new AbortController();
+  siteRequest = request;
+  // aria-disabled instead of disabled: a disabled button would drop keyboard focus to <body>.
+  siteButton.setAttribute('aria-disabled', 'true');
+  siteList.setAttribute('aria-busy', 'true');
+  siteStatus.textContent = '正在建立網站樹…';
+  try {
+    const response = await fetch('/api/site-ranking?' + new URLSearchParams({q: query}), {signal: request.signal});
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const sites = await response.json();
+    if (siteRequest !== request) return;
+    renderSiteRankings(sites);
+  } catch (error) {
+    if (siteRequest === request && error.name !== 'AbortError')
+      siteStatus.textContent = '網站排名暫時無法取得，上方搜尋結果不受影響；可稍後再按一次。';
+  } finally {
+    if (siteRequest === request) { siteButton.removeAttribute('aria-disabled'); siteList.setAttribute('aria-busy', 'false'); }
+  }
+}
+siteButton.addEventListener('click', loadSiteRanking);
 form.addEventListener('submit', event => { event.preventDefault(); search(); });
 document.querySelectorAll('[data-category]').forEach(button => button.addEventListener('click', () => {
   category = button.dataset.category;
