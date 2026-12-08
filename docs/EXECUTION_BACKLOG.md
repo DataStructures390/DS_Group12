@@ -35,6 +35,10 @@ All owners remain **unassigned**; Codex implemented changes without assigning te
 
 ## Next commands
 
+### 2026-12-09 nightly test (shared in-memory cache)
+
+- P3-01 / P2-04: `ai/FallbackSearchCache` backs four caches (fallback snapshots, the web search cache, site ranking and Tavily page contents/children) but had no direct test; only `CachedWebSearchClientTest` exercised `get` indirectly, and `peek`/`put` (the batch Extract path) were untested. Added `FallbackSearchCacheTest` (13 cases, plain strings, no network): invalid TTL/capacity rejected; hit until the exact expiry instant; values refused by the `cacheable` predicate and loader exceptions are returned/rethrown but never stored; zero TTL disables `get` and `put`; `peek` never loads and treats the expiry instant as gone; `put` entries are served by `get` without loading, restart their TTL, and evict least-recently-used only for a new key; concurrent callers of one key share one load, and when it fails the waiter gets 「搜尋暫時無法使用。」; a new key is refused with 「搜尋快取忙碌，請稍後再試。」 while `capacity` loads are in flight. All cases passed against the existing code, so no behavior changed. 796 local tests pass (`clean verify`).
+
 ### 2026-11-29 nightly test (URL de-duplication contract)
 
 - P1-05: LOCAL_SEARCH_CONTRACT.md lists the exact URL de-duplication rules, but only a few were tested (lower-case host, port 443, fragment, query identity). Added `ResultMergerTest` (8 cases, synthetic `.example` URLs, no network) covering each clause: the first candidate and the original order are kept; scheme/host are lower-cased but path case is kept; only the scheme's own default port is removed (`http:80`, `https:443`, while `https:8443` and `http:443` stay); fragments are dropped, dot segments and an empty root path are normalized; trailing slashes, percent encoding (`%2F` vs `/`) and query order are preserved; HTTP vs HTTPS and tracking parameters are not treated as equal; surrounding whitespace is trimmed; relative demo URLs and non-HTTP URLs keep exact identity. All cases passed against the existing code, so no behavior changed. 224 local tests pass (`clean verify`).
