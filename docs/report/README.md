@@ -1,22 +1,20 @@
 # 期末報告骨架（D 維護）
 
-建立：2026-12-08（同日依 A 回覆更新），依 `main` `4e1d9b7`。這是**大綱與素材對照**，不是完成的報告。
+建立：2026-12-08，依 `main` `4e1d9b7`。這是**大綱與素材對照**，不是完成的報告。
 
 - 每一節列出：要寫什麼、素材在哪個檔案、由誰提供、目前狀態。
 - 「狀態」只描述 repo 裡已有的東西；沒合併的 PR、沒跑的評估一律寫「待」，不預填數字。
 - 報告裡的每個數字都要能對到 `evaluation/results.md`、`notes/stage-reports/` 或測試紀錄（任務檔 D 第 2 階段規則）。
 
-## 待確認與已決定事項
+## 待確認（問 A／老師）
 
-| 項目 | 結果 | 狀態 |
+| 項目 | 目前已知 | 狀態 |
 | --- | --- | --- |
-| 報告格式、頁數、語言 | A 向老師確認中；書面報告先寫詳細，之後再依規定刪改 | 待確認 |
-| 報告與程式繳交日期 | demo 12/17 已確定；報告日期 A 向老師確認中 | 待確認 |
-| demo 長度 | 每組 5 分鐘（六階段各約 40 秒、緩衝 30 秒，備案不計時） | 已決定（A，12/08） |
-| 簡報工具 | Canva，四人共同編輯 | 已決定（A，12/08） |
-| 講者 | 一人主講，腳本寫成單人版本；主講人待定 | 主講人待確認 |
-| B、C 段落 | 可直接引用，D 最後統一語氣、刪除重複 | 已決定（A，12/08） |
-| 組員姓名（B、C、D） | A 補進 `CONTRIBUTING.md` 分工表 | 待 A |
+| 報告格式、頁數、語言 | 課程網站只有 2023 年版本（`docs/STATUS.md`「等外部確認」） | 待確認 |
+| 報告與程式繳交日期 | demo 12/17 已確定；報告日期未公布 | 待確認 |
+| 簡報工具與檔案格式（PowerPoint／Google 簡報） | 未決定 | 待確認 |
+| 簡報講者與時間分配 | `docs/presentation/TODO.md` 未分配 | 待確認 |
+| 組員姓名（B、C、D） | `CONTRIBUTING.md` 分工表為「待填」 | 待確認 |
 
 ---
 
@@ -26,12 +24,12 @@
 
 | 階段 | 老師要求 | 程式位置 | 已合併 | 畫面（D） | demo 步驟 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Rank web pages by keywords | `ranking/KeywordFrequency`、`RankingAlgorithm`（整頁 K） | #57、#62、#64 | 分數說明顯示標題／摘要／內文次數：#84 待合併 | `docs/presentation/demo-script.md` 第 1 階段 |
-| 2 | Rank web sites by keywords | `sitetree/`（BFS、後序加總，C） | #70、#73、#74 | 「網站排名」按鈕＋樹狀顯示：#84 待合併 | 第 2 階段 |
-| 3 | Re-rank Google web sites by keywords | `originalRank`／`originalQuery`（A） | #57 | 並列「重排後／原始名次」：#84 待合併 | 第 3 階段 |
-| 4 | Derive relative keywords | `query/RelatedKeywordDeriver`（B） | #80 | 相關關鍵字按鈕：#84 待合併 | 第 4 階段 |
-| 5 | Webrize your search engine | Spring Boot＋`static/` | 已完成 | 已完成 | 第 5 階段 |
-| 6 | Mobilize your search engine | `static/style.css` | #72 待合併 | 375／414px＋真手機截圖已附在 #72 | 第 6 階段 |
+| 1 | Rank web pages by keywords | `ranking/KeywordFrequency`、`RankingAlgorithm`（整頁 K） | #57、#62、#64 | 分數說明顯示標題／摘要／內文次數：#84 待合併 | `docs/presentation/demo-script.md` 第 1 段 |
+| 2 | Rank web sites by keywords | `sitetree/`（BFS、後序加總，C） | #70、#73、#74 | 「網站排名」按鈕＋樹狀顯示：#84 待合併 | 第 2 段 |
+| 3 | Re-rank Google web sites by keywords | `originalRank`／`originalQuery`（A） | #57 | 並列「重排後／原始名次」：#84 待合併 | 第 3 段 |
+| 4 | Derive relative keywords | `query/RelatedKeywordDeriver`（B） | #80 | 相關關鍵字按鈕：#84 待合併 | 第 4 段 |
+| 5 | Webrize your search engine | Spring Boot＋`static/` | 已完成 | 已完成 | 第 5 段 |
+| 6 | Mobilize your search engine | `static/style.css` | #72 待合併 | 375／414px＋真手機截圖已附在 #72 | 第 6 段 |
 
 ## 1. 專題動機與範圍
 
@@ -62,13 +60,13 @@
 
 - 要寫：TMDB 熱門 500 部自動匯入譯名、涵蓋率與一致率、台灣譯名補缺漏、同名風險；演員名字列出參演影集。
 - 素材：`docs/aliases/coverage.md`、`docs/aliases/tmdb-titles-import.md`、`docs/aliases/actor-search.md`、`docs/aliases/PROGRESS-B.md`。
-- 撰寫：B　狀態：素材已在 repo，可直接引用（A 確認），D 統一語氣。
+- 撰寫：B　狀態：素材已在 repo，待 B 確認可直接引用的段落。
 
 ## 6. 補救流程與網站樹（C，第 2 階段）
 
 - 要寫：多階段補救、AI 只給候選再驗證、次數上限；網站樹 BFS（深度 2、每棵最多 20 頁）、本頁分數與後序加總（子網頁 ×0.5）、按需觸發與 credits 上限。
 - 素材：`docs/fallback/report-sections.md`（C 已寫成報告段落，可直接放入）、`docs/fallback/scope-filter.md`、`docs/fallback/site-tree.md`。
-- 撰寫：C　狀態：段落已完成，可直接引用（A 確認），D 統一語氣、刪除與第 3 節重複的部分。
+- 撰寫：C　狀態：段落已完成。
 
 ## 7. 相關關鍵字（B，第 4 階段）
 
