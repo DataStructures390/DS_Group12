@@ -35,6 +35,10 @@ All owners remain **unassigned**; Codex implemented changes without assigning te
 
 ## Next commands
 
+### 2026-12-09 nightly fix (Tavily score explanation)
+
+- P3-05 / P2-04: each result's 「查看依據」 panel explained K/M/S/F only for `BRAVE` and `BRAVE_FIXTURE` results. Tavily is the default provider and `TavilyResultMapper` reuses the same Brave four-factor mapper, yet `TAVILY` and `TAVILY_FIXTURE` results showed only the four numbers with no explanation. The panel now gives the same explanation for all four web sources; when full-page keyword evidence is present (`search.web.tavily.include-raw-content=true`) the K line says it is 75% title+snippet coverage plus 25% weighted keyword count W, matching `KeywordFrequency.scale`. Front-end only; there are no automated JS tests. 783 local tests pass (`clean verify`), unchanged by this edit; `node --check` passes. NOT browser-verified (the preview server was not started in the nightly run).
+
 ### 2026-11-29 nightly test (URL de-duplication contract)
 
 - P1-05: LOCAL_SEARCH_CONTRACT.md lists the exact URL de-duplication rules, but only a few were tested (lower-case host, port 443, fragment, query identity). Added `ResultMergerTest` (8 cases, synthetic `.example` URLs, no network) covering each clause: the first candidate and the original order are kept; scheme/host are lower-cased but path case is kept; only the scheme's own default port is removed (`http:80`, `https:443`, while `https:8443` and `http:443` stay); fragments are dropped, dot segments and an empty root path are normalized; trailing slashes, percent encoding (`%2F` vs `/`) and query order are preserved; HTTP vs HTTPS and tracking parameters are not treated as equal; surrounding whitespace is trimmed; relative demo URLs and non-HTTP URLs keep exact identity. All cases passed against the existing code, so no behavior changed. 224 local tests pass (`clean verify`).

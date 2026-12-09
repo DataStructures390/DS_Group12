@@ -22,6 +22,7 @@ function element(tag, text, className) {
   return node;
 }
 const FIXTURE_SOURCES = new Set(['BRAVE_FIXTURE', 'TAVILY_FIXTURE']);
+const WEB_SOURCES = new Set(['BRAVE', 'BRAVE_FIXTURE', 'TAVILY', 'TAVILY_FIXTURE']);
 // .example is a reserved domain (RFC 2606): fixture URLs can never open, so never render them as links.
 function isReservedHost(hostname) {
   return hostname === 'example' || hostname.endsWith('.example');
@@ -167,9 +168,10 @@ function resultCard(item, rank) {
     details.append(element('p', `關鍵字 K ${r.keywordRelevance.toFixed(1)} · 影集 M ${r.seriesRelevance.toFixed(1)} · 來源 S ${r.sourceRelevance.toFixed(1)} · 日期 F ${r.freshness.toFixed(1)}`));
     if (demo || r.source === 'CURATED_LOCAL' || r.source === 'TMDB_CATALOG') details.append(element('p',
       `K：查詢詞在索引欄位的覆蓋率；M：查詢詞在${demo ? '虛構劇名與示範別名' : '原名與有出處別名'}的覆蓋率。S/F 缺少可靠資料，以 0 分處理；不代表來源評價低。`));
-    if (r.source === 'BRAVE_FIXTURE' || r.source === 'BRAVE') details.append(element('p',
-      'K：查詢詞在標題與摘要的覆蓋率；M：查詢詞在標題的覆蓋率；S：依網域的初始來源權重（待校準）；F：依網頁日期，30 天內 100 分，3 年後 0 分。'));
     const evidence = r.keywordEvidence;
+    // Tavily results reuse the Brave four-factor mapper (TavilyResultMapper), so they get the same explanation.
+    if (WEB_SOURCES.has(r.source)) details.append(element('p',
+      `K：${evidence ? '查詢詞在標題與摘要的覆蓋率占 75%，整頁關鍵字加權次數 W 占 25%（W 越大，這 25% 越接近滿分）' : '查詢詞在標題與摘要的覆蓋率'}；M：查詢詞在標題的覆蓋率；S：依網域的初始來源權重（待校準）；F：依網頁日期，30 天內 100 分，3 年後 0 分。`));
     if (evidence) details.append(element('p',
       `K 的關鍵字次數：標題 ${evidence.titleMatches}、摘要 ${evidence.snippetMatches}、內文 ${evidence.bodyMatches}；加權總和 W = 5×標題 + 3×摘要 + 內文 = ${evidence.weightedTotal}。`));
     if (r.originalRank) details.append(element('p', `原始名次來自 ${engineOf(r.source)} 對「${r.originalQuery}」的搜尋；不同來源查詢的名次不能直接互相比較，去重後也可能缺號。`));
