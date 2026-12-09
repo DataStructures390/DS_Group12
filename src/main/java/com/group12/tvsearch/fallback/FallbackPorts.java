@@ -14,7 +14,19 @@ import static com.group12.tvsearch.fallback.FallbackTypes.*;
 public record FallbackPorts(WebSearchClient search, KeywordExpander aliases,
         Function<String, Recognition> recognition, Function<String, ActorMatches> actors,
         BiPredicate<VerificationQuery, SearchResult> verifyResult,
-        BiFunction<String, String, Participation> participation, AiFallbackService ai) {
+        BiFunction<String, String, Participation> participation, AiFallbackService ai,
+        WebSearchClient broadenSearch) {
+    /** Broadening requires A's explicit unrestricted search adapter and API wiring. */
+    public FallbackPorts(WebSearchClient search, KeywordExpander aliases,
+            Function<String, Recognition> recognition, Function<String, ActorMatches> actors,
+            BiPredicate<VerificationQuery, SearchResult> verifyResult,
+            BiFunction<String, String, Participation> participation, AiFallbackService ai) {
+        this(search, aliases, recognition, actors, verifyResult, participation, ai, null);
+    }
+    public FallbackPorts withBroadenSearch(WebSearchClient source) {
+        return new FallbackPorts(search, aliases, recognition, actors, verifyResult, participation, ai,
+                Objects.requireNonNull(source));
+    }
     public FallbackPorts {
         Objects.requireNonNull(search); Objects.requireNonNull(aliases); Objects.requireNonNull(recognition);
         Objects.requireNonNull(actors); Objects.requireNonNull(verifyResult);

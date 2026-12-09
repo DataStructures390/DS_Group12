@@ -45,7 +45,9 @@ public final class FallbackEngine {
         int searchLimit;
         final List<Candidate> candidates = new ArrayList<>();
         final List<Trace> trace = new ArrayList<>();
-        int searches, aiCalls, verifications;
+        int searches, aiCalls, verifications, broadenSearchCalls;
+        Recognition recognition = Recognition.UNAVAILABLE;
+        List<Extension> extensions = List.of();
         Stage stage = Stage.ORIGINAL;
 
         Session(Request request) {
@@ -60,7 +62,7 @@ public final class FallbackEngine {
             if (request.query().length() > FallbackPolicy.MAX_QUERY_CHARS
                     || query.length() > FallbackPolicy.MAX_QUERY_CHARS) return finish(Status.QUERY_TOO_LONG);
             try {
-                Recognition recognition = call(() -> ports.recognition().apply(query));
+                recognition = call(() -> ports.recognition().apply(query));
                 if (recognition == Recognition.AMBIGUOUS) return finish(Status.AMBIGUOUS);
                 boolean checkActorFirst = recognition == Recognition.UNRECOGNIZED && request.actorQuery();
                 formal.addAll(lookup(Stage.ORIGINAL, query));
@@ -144,12 +146,39 @@ public final class FallbackEngine {
                     trace.add(new Trace(Stage.AI_SUGGEST, query, 0,
                             "已辨識作品／演員作品，或辨識服務不可用，未呼叫 AI。"));
                 }
-                return finish(!candidates.isEmpty() ? Status.AI_CANDIDATES
+                return complete(!candidates.isEmpty() ? Status.AI_CANDIDATES
                         : formal.isEmpty() ? Status.NO_RESULTS : Status.RESULTS);
             } catch (FallbackCalls.Stopped stopped) {
                 trace.add(new Trace(stage, "", 0, message(stopped.status)));
+                return complete(stopped.status);
+            }
+        }
+
+        Outcome complete(Status status) {
+            boolean ordinarySearchLimit = status == Status.LIMIT_REACHED && searches >= searchLimit
+                    && verifications < policy.maxVerificationCalls();
+            if (ports.broadenSearch() == null || recognition == Recognition.UNAVAILABLE
+                    || !formal.isEmpty() || !candidates.isEmpty() || broadenSearchCalls != 0
+                    || !(status == Status.NO_RESULTS || ordinarySearchLimit)) return finish(status);
+            stage = Stage.BROADEN_SCOPE;
+            var term = BroadenScope.query(query);
+            if (term.isEmpty() || !searched.add(term.get())) {
+                trace.add(new Trace(stage, query, 0, "擴大範圍查詢過長或已搜尋，未額外送出。"));
+                return finish(status);
+            }
+            try {
+                // Independent extra allowance: do not increase the normal search or AI limits.
+                broadenSearchCalls++;
+                searches++;
+                List<SearchResult> raw = call(() -> ports.broadenSearch().search(term.get(), 50));
+                extensions = BroadenScope.collect(raw, limit);
+                trace.add(new Trace(stage, term.get(), 0, "真人影集補救無已驗證結果，額外搜尋一次；整理 "
+                        + extensions.size() + " 筆延伸結果（不在收錄範圍、未經作品驗證），未列入正式結果。"));
+            } catch (FallbackCalls.Stopped stopped) {
+                trace.add(new Trace(stage, term.get(), 0, message(stopped.status)));
                 return finish(stopped.status);
             }
+            return finish(status);
         }
 
         List<SearchResult> lookup(Stage next, String term) {
@@ -211,12 +240,13 @@ public final class FallbackEngine {
         }
 
         Outcome finish(Status status) {
-            String message = message(status);
+            String message = message(status) + (extensions.isEmpty() ? ""
+                    : " 已另列延伸結果：不在收錄範圍、未經作品驗證。");
             trace.add(new Trace(Stage.DONE, query, merger.deduplicate(formal).size(), message));
-            List<String> hints = status == Status.NO_RESULTS
+            List<String> hints = status == Status.NO_RESULTS && extensions.isEmpty()
                     ? List.of("請試完整原文劇名、已知別名，或補充角色與劇情線索。") : List.of();
             return new Outcome(status, message, ActorResultOrder.arrange(formal, actorGroups.values(), limit), candidates, trace, hints,
-                    searches, aiCalls, verifications);
+                    searches, aiCalls, verifications, extensions, broadenSearchCalls);
         }
     }
 
