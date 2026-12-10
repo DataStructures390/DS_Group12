@@ -2,6 +2,15 @@
 
 期末報告正文請見 [搜尋補救流程與網站樹排名](report-sections.md)（2026-12-05）；下方為按日期保留的交付與驗證紀錄。
 
+## 2026-12-10：最後的擴大範圍階段（#88）
+
+C 新增 BROADEN_SCOPE，真人影集補救無正式／已驗證 AI 結果時，使用原查詢加影視類型詞搜尋一次。
+不增加 AI 呼叫；普通搜尋上限不改，另有最多一次搜尋額度，沿用單次與總逾時。結果僅以媒體類型標示，
+不帶 score／seriesId，不列正式或 AI 候選，不增加評估分數。實作與 A 接線見 [broaden-scope.md](broaden-scope.md)。
+基底 main cb26aa3，開工前 clean verify 783 筆通過；本次 806 筆全通過，新增 23 筆離線測試，0失敗／錯誤／略過。
+只改 C 的 fallback／測試／文件，未使用真實服務。A 的 callback／公開API／快取與 D 分組呈現交接在
+[#89](https://github.com/DataStructures390/DS_Group12/issues/89)；未接線前主網站不啟用額外搜尋，不假稱網站已驗收。
+
 ## 2026-12-05：接上 contentAvailable（#73 後續）
 
 SiteScorer 改用公開 SiteNode 的五參數建構子，逐層傳入 contentAvailable，移除標題占位文字。

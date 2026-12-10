@@ -27,6 +27,7 @@ C 沒有改動 A 的 service/model/controller、B 的 query/person 或 D 的前�
 | RELATED_TERMS | 使用已知作品名稱加「心得」「影評」 | 足夠就結束 |
 | AI_SUGGEST | 僅 UNRECOGNIZED、且未取得已確認演員作品時使用 AI | 最多 1 次、最多 3 個候選 |
 | VERIFY | 候選重新搜尋、範圍篩選與獨立驗證 | 每候選最多顯示 3 筆；一候選足夠就停止後續候選查詢 |
+| BROADEN_SCOPE | #88：正式與已驗證 AI 都空時，原查詢加影視類型詞搜尋 | A 接線後獨立額外最多 1 次；僅進延伸區，詳 [交接](broaden-scope.md) |
 | DONE | 回傳結果、候選、建議、原因、次數與紀錄 | 不再發出請求 |
 
 AMBIGUOUS 不任選作品；UNAVAILABLE 不當成辨識失敗呼叫 AI。
