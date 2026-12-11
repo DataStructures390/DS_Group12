@@ -1,6 +1,6 @@
 # 演員找影集的規則
 
-程式在 `person/`：`ActorRecognizer` 判斷查詢是不是演員，`ActorSeriesFinder` 列出某位演員的影集。資料來自 A 的 `PersonCreditsSource`（見 `docs/TMDB_PERSON_SOURCE.md`），目前尚未接進搜尋服務。
+程式在 `person/`：`ActorRecognizer` 判斷查詢是不是演員，`ActorSeriesFinder` 列出某位演員的影集。資料來自 A 的 `PersonCreditsSource`（見 `docs/TMDB_PERSON_SOURCE.md`）。A 已在 #44 接進搜尋服務：辨識不到影集時才查演員（Issue #34）。真實 TMDB 實測結果見 `report-section.md` 第七節。
 
 ## 誰算演員
 
@@ -15,6 +15,7 @@
 
 - 排除 TMDB 類型：動畫 16、紀錄 99、新聞 10763、實境 10764、談話 10767。TMDB 沒有綜藝類型，綜藝靠實境與談話排除；沒有這些標記的綜藝可能漏網。
 - 沒有任何類型的作品無法確認範圍，不列出（和熱門匯入的規則一致）。
+- 網路短片集只要沒有上述類型標記，也會被列入，例如 Breaking Bad: Original Minisodes（337563，2026-12-03 實測出現在 Bryan Cranston、Aaron Paul 的清單）。
 - 演出 2 集以下算客串；集數 0 代表 TMDB 沒有資料，標為集數不明，不說成客串。
 - 排序：主演在前，客串與集數不明在後；同一組依首播日期由新到舊，沒有日期的排最後。
 - 最多 10 部，每部附 TMDB TV ID。
