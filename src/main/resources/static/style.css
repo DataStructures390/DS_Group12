@@ -16,7 +16,35 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
 a { color: var(--green); }
 main { flex: 1; width: min(1240px, 100%); padding: 40px 40px 24px; margin: 0 auto; }
 body:not(.has-searched) main { display: grid; align-content: center; }
-.search-area { width: min(700px, 100%); margin: 0 auto 24px; }
+.search-area { width: min(700px, 100%); margin: 0 auto 24px; position: relative; isolation: isolate; }
+.cinema-heading { position: relative; z-index: 1; text-align: center; margin-bottom: 30px; }
+.club-label { display: inline-flex; align-items: center; gap: 12px; margin: 0 0 8px; color: var(--muted); font: 9px/1.5 "Courier New", monospace; letter-spacing: .18em; }
+.club-label::before, .club-label::after { content: ""; width: 22px; height: 1px; background: var(--rust); }
+.hero-title { margin: 0; font: 600 31px/1.5 Georgia, "Songti TC", serif; letter-spacing: .05em; }
+.hero-title span { color: var(--rust); }
+.cinema-decor { position: absolute; inset: 0; pointer-events: none; user-select: none; z-index: -1; }
+.film-strip { position: absolute; width: 142px; left: -154px; top: 100px; padding: 22px 17px 18px; display: grid; gap: 10px; background: #35382f; border-radius: 2px; transform: rotate(-13deg); box-shadow: 4px 7px 0 #b5a68b33; }
+.film-strip::before, .film-strip::after { content: ""; position: absolute; top: 8px; bottom: 8px; width: 7px; background: repeating-linear-gradient(to bottom, #f4eddf 0 10px, transparent 10px 19px); }
+.film-strip::before { left: 5px; }
+.film-strip::after { right: 5px; }
+.film-frame { height: 83px; border: 1px solid #b4ac8566; background: radial-gradient(circle at 70% 26%, #e8c78d 0 12px, transparent 13px), linear-gradient(150deg, transparent 52%, #526650 53% 68%, #344e42 69%), #b6b998; }
+.film-frame:nth-child(2) { background: radial-gradient(ellipse at 55% 90%, #263e36 0 26%, transparent 27%), radial-gradient(circle at 55% 40%, #d6bb8c 0 13%, transparent 14%), linear-gradient(110deg, #9a6347, #d5ae7c); }
+.film-frame:nth-child(3) { background: linear-gradient(90deg, transparent 20%, #334a40 21% 32%, transparent 33% 42%, #5a6d56 43% 64%, transparent 65%), linear-gradient(#a9b5a0 60%, #b99565 61%); }
+.film-strip small { color: #d4c6a8; font: 6px/1.5 "Courier New", monospace; text-align: center; }
+.movie-ticket { position: absolute; right: -162px; top: 95px; width: 135px; padding: 17px 10px; text-align: center; color: #81442c; background: #e6c48e; border-block: 2px solid #a97143; transform: rotate(12deg); box-shadow: 3px 5px 0 #b5a68b33; }
+.movie-ticket::before, .movie-ticket::after { content: ""; position: absolute; top: 48%; width: 15px; height: 15px; border-radius: 50%; background: var(--paper); }
+.movie-ticket::before { left: -8px; }
+.movie-ticket::after { right: -8px; }
+.movie-ticket small { display: block; font: 7px/1.5 "Courier New", monospace; letter-spacing: .1em; }
+.movie-ticket > span { display: block; border-block: 1px dashed #aa794d; padding: 11px 0; margin: 9px 0; font: bold 23px/.95 Georgia, serif; }
+.movie-ticket i { display: block; font: normal 10px/1.5 Georgia, serif; margin-bottom: 7px; letter-spacing: .2em; }
+.rewind-seal { position: absolute; left: -118px; bottom: 18px; width: 91px; height: 91px; border: 1px solid #a7472c88; outline: 1px solid #a7472c55; outline-offset: -5px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #a7472cb3; font: bold 8px/1.4 "Courier New", monospace; letter-spacing: .08em; transform: rotate(-15deg); }
+.rewind-seal span { font: 36px/1 Georgia, serif; }
+.tape-sticker { position: absolute; right: -135px; bottom: 40px; width: 145px; padding: 17px 13px 13px; border: 1px solid #bfb59e; background: repeating-linear-gradient(transparent 0 22px, #b8bdac66 22px 23px), #f9f2d9; transform: rotate(8deg); box-shadow: 2px 4px 0 #b5a68b33; }
+.tape-sticker::before { content: ""; position: absolute; top: -9px; left: 38px; width: 62px; height: 20px; background: #b6a27666; transform: rotate(-6deg); }
+.tape-sticker small, .tape-sticker i { display: block; font: 7px/1.5 "Courier New", monospace; color: #6d6c5c; }
+.tape-sticker > span { display: block; font: 16px/2.1 "Songti TC", serif; color: var(--green); }
+.has-searched .cinema-heading, .has-searched .cinema-decor { display: none; }
 .entertainment-center { min-width: 0; position: relative; }
 .television { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 68px; column-gap: 15px; padding: 19px 18px 9px; border: 2px solid #633e2d; border-radius: 24px 24px 17px 17px; background: repeating-linear-gradient(3deg, #ffffff04 0 1px, transparent 2px 6px), linear-gradient(120deg, #b48258, #8f5d3d 60%, #a7754e); box-shadow: inset 0 2px 1px #e6bd8e88, inset 0 -4px 0 #603f2e44, 7px 9px 0 #c9bdab; }
 .tv-bezel { min-width: 0; border: 9px solid #34342d; border-radius: 36px / 28px; background: #34342d; box-shadow: 0 0 0 2px #674a36, inset 0 0 0 2px #141a15; }
@@ -142,8 +170,17 @@ footer p { margin: 6px 0; }
 .collection-details summary span { margin-left: 10px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 1100px) {
+  .film-strip { left: -75px; width: 100px; opacity: .45; }
+  .film-frame { height: 60px; }
+  .movie-ticket { right: -55px; width: 105px; opacity: .55; }
+  .rewind-seal, .tape-sticker { display: none; }
+}
+@media (max-width: 850px) {
+  .film-strip { left: 4px; opacity: .12; }
+  .movie-ticket { right: 4px; opacity: .12; }
+}
 @media (max-width: 980px) {
-
   .television { padding: 14px 12px 8px; column-gap: 10px; grid-template-columns: minmax(0,1fr) 49px; }
   .crt-screen { padding: 12px; }
   .screen-heading { font-size: 25px; }
@@ -151,7 +188,13 @@ footer p { margin: 6px 0; }
 }
 @media (max-width: 740px) {
   main { padding: 32px 22px 20px; }
-
+  .cinema-heading { margin-bottom: 25px; }
+  .hero-title { font-size: 25px; }
+  .club-label { font-size: 7px; letter-spacing: .1em; gap: 8px; }
+  .film-strip { left: 4px; top: 6px; width: 75px; padding: 15px 14px; gap: 6px; opacity: .12; transform: rotate(-17deg); }
+  .film-frame { height: 40px; }
+  .film-strip small { display: none; }
+  .movie-ticket { display: none; }
   .entertainment-center { width: min(570px,100%); margin: auto; }
   .television { grid-template-columns: minmax(0,1fr) 50px; }
   .crt-screen { min-height: 258px; }
@@ -164,7 +207,7 @@ footer p { margin: 6px 0; }
 }
 @media (max-width: 430px) {
   main { padding-inline: 16px; }
-
+  .hero-title { font-size: 22px; letter-spacing: .02em; }
   .television { grid-template-columns: minmax(0,1fr) 34px; gap: 8px; padding: 10px 9px 7px; border-radius: 17px 17px 12px 12px; box-shadow: 4px 6px 0 #c9bdab; }
   .tv-bezel { border-width: 6px; border-radius: 24px / 21px; }
   .crt-screen { border-radius: 18px / 16px; padding: 11px 9px; min-height: 240px; }
