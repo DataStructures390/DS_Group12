@@ -15,7 +15,7 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid #c2653c; outline-offset: 4px; }
 a { color: var(--green); }
 .group-signature { position: absolute; top: 20px; right: max(40px, calc((100% - 1160px) / 2)); display: flex; align-items: center; gap: 8px; color: var(--green); font: 10px/1.5 "Courier New", monospace; letter-spacing: .14em; }
-.group-signature strong { padding: 3px 7px; border: 1px solid var(--green); border-radius: 3px; font-size: 14px; letter-spacing: .04em; }
+.group-signature strong { font-size: 14px; letter-spacing: .04em; }
 main { flex: 1; width: min(1240px, 100%); padding: 40px 40px 24px; margin: 0 auto; }
 body:not(.has-searched) main { display: grid; align-content: center; }
 .search-area { width: min(620px, 100%); margin: 0 auto 24px; position: relative; isolation: isolate; }
