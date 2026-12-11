@@ -31,14 +31,18 @@ class RelatedKeywordDeriverTest {
         """;
     private static AliasCatalog catalog;
     private static Set<String> stopwords;
+    private static Set<String> functionChars;
 
     @BeforeAll static void load() throws IOException {
         catalog = AliasCatalog.load(new ByteArrayInputStream(ALIASES.getBytes(StandardCharsets.UTF_8)),
                 Clock.fixed(Instant.parse("2026-12-06T00:00:00Z"), ZoneOffset.UTC));
         stopwords = RelatedKeywordDeriver.loadStopwords();
+        functionChars = RelatedKeywordDeriver.loadFunctionChars();
     }
 
-    private static RelatedKeywordDeriver deriver() { return new RelatedKeywordDeriver(catalog, stopwords); }
+    private static RelatedKeywordDeriver deriver() {
+        return new RelatedKeywordDeriver(catalog, stopwords, functionChars);
+    }
 
     private static SearchResult page(String url, String text) {
         return new SearchResult(url, "[假資料] " + url, "", "FIXTURE", ResultCategory.SERIES_INFORMATION,
@@ -86,11 +90,11 @@ class RelatedKeywordDeriverTest {
 
     @Test void everyCheckedTitleOfTheNamedSeriesIsLeftOutIncludingItsNgrams() {
         var pages = List.of(
-                page("https://a.example/1", "[假資料] 假影集 演員表 Fake Show cast"),
-                page("https://a.example/2", "[假資料] 假影集的演員表 fake show cast"));
+                page("https://a.example/1", "[假資料] 假影集 演員表 Fake Show staff"),
+                page("https://a.example/2", "[假資料] 假影集的演員表 fake show staff"));
         var result = terms(deriver().relatedKeywords("Fake Show", pages));
         assertTrue(result.contains("演員表"), result.toString());
-        assertTrue(result.contains("cast"), result.toString());
+        assertTrue(result.contains("staff"), result.toString());
         for (String gone : List.of("假影集", "假影", "影集", "fake", "show")) assertFalse(result.contains(gone), gone);
     }
 
@@ -165,9 +169,71 @@ class RelatedKeywordDeriverTest {
         assertFalse(terms(result).contains("latecomer"));
     }
 
+    /** The 2026-12-07 live run (#81) gave 他的、最後、人的、發現、小孩、特的、開始、真的 for 絕命毒師. */
+    @Test void chineseFragmentsWithFunctionCharactersAreLeftOut() {
+        var pages = List.of(
+                page("https://a.example/1", "[假資料] 化學老師懷特的故事。他的學生傑西，最後兩人的關係改變，真的開始發現祕密。"),
+                page("https://a.example/2", "[假資料] 懷特的妻子發現他的祕密，傑西真的很害怕，最後開始逃亡。"),
+                page("https://a.example/3", "[假資料] 劇中懷特的轉變，傑西開始發現人的祕密，他的最後選擇真的令人意外。"));
+        var result = terms(deriver().relatedKeywords("絕命毒師", pages));
+        // 懷特 only ever appears as 懷特的; the fragment must not take its place.
+        for (String kept : List.of("懷特", "傑西", "祕密")) assertTrue(result.contains(kept), kept + " in " + result);
+        for (String gone : List.of("他的", "人的", "特的", "真的", "懷特的", "最後", "發現", "開始"))
+            assertFalse(result.contains(gone), gone + " in " + result);
+        for (String term : result)
+            assertTrue(term.codePoints().noneMatch(c -> functionChars.contains(Character.toString(c))), term);
+    }
+
+    /** The live run also gave watch、english、cast、series、episodes and ptt、bbs、easeries. */
+    @Test void interfaceWordsAndSiteNamesAreLeftOut() {
+        var pages = List.of(
+                page("https://a.example/1", "[假資料] Watch in English. Cast, episodes, series. PTT BBS EAseries. Jesse, Skyler."),
+                page("https://a.example/2", "[假資料] watch english; cast; episodes; series; ptt; bbs; easeries; jesse; skyler"),
+                page("https://a.example/3", "[假資料] Skyler. Jesse. Season 1 episode 2, IMDb, Netflix."));
+        var result = terms(deriver().relatedKeywords("Fake Show", pages));
+        assertTrue(result.containsAll(List.of("jesse", "skyler")), result.toString());
+        for (String gone : List.of("watch", "english", "cast", "episodes", "series", "ptt", "bbs", "easeries"))
+            assertFalse(result.contains(gone), gone + " in " + result);
+    }
+
+    /** The live run split Lee Jung-jae and Hwang Dong-hyuk into lee、jung、jae、dong. */
+    @Test void namePartsThatAlwaysSitTogetherBecomeOneName() {
+        var pages = List.of(
+                page("https://a.example/1", "[假資料] Lee Jung-jae and Hwang Dong-hyuk. Jesse Pinkman, Skyler."),
+                page("https://a.example/2", "[假資料] Hwang Dong-hyuk directed. Lee Jung-jae stars. Jesse Pinkman."),
+                page("https://a.example/3", "[假資料] lee jung jae; Jesse; Skyler"));
+        var keywords = deriver().relatedKeywords("Fake Show", pages);
+        var result = terms(keywords);
+        assertTrue(keywords.contains(new RelatedKeyword("lee jung jae", 3)), result.toString());
+        assertTrue(keywords.contains(new RelatedKeyword("hwang dong hyuk", 2)), result.toString());
+        for (String gone : List.of("lee", "jung", "jae", "hwang", "dong", "hyuk"))
+            assertFalse(result.contains(gone), gone + " in " + result);
+        // Jesse also appears alone on page 3, so Jesse Pinkman is not one fixed name here.
+        assertTrue(result.contains("jesse"), result.toString());
+        assertFalse(result.contains("jesse pinkman"), result.toString());
+    }
+
+    @Test void twoLetterPartMayJoinANameOnlyInTheMiddle() {
+        var pages = List.of(
+                page("https://a.example/1", "[假資料] Jung Ho-yeon. theme ab"),
+                page("https://a.example/2", "[假資料] Jung Ho-yeon. theme ab"));
+        assertEquals(Set.of("jung ho yeon", "theme"), Set.copyOf(terms(deriver().relatedKeywords("Fake Show", pages))));
+    }
+
+    @Test void runOfMoreThanFourGluedWordsStaysSeparate() {
+        var pages = List.of(
+                page("https://a.example/1", "[假資料] alpha bravo charlie delta echo"),
+                page("https://a.example/2", "[假資料] alpha bravo charlie delta echo"));
+        assertEquals(Set.of("alpha", "bravo", "charlie", "delta", "echo"),
+                Set.copyOf(terms(deriver().relatedKeywords("Fake Show", pages))));
+    }
+
     @Test void bundledStopwordListLoads() {
         assertTrue(stopwords.contains("the"));
         assertTrue(stopwords.contains("假資料"));
+        assertTrue(stopwords.containsAll(List.of("watch", "english", "cast", "ptt", "bbs", "easeries")));
         assertFalse(stopwords.stream().anyMatch(w -> w.startsWith("#")));
+        assertTrue(functionChars.containsAll(List.of("的", "了", "是", "在", "和", "人")));
+        assertFalse(functionChars.stream().anyMatch(w -> w.startsWith("#")));
     }
 }

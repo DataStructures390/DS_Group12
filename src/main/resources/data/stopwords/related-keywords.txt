@@ -67,6 +67,19 @@ https
 www
 com
 html
+# 兩字母英文虛詞：單獨時本來就太短不計數，列在這裡是避免它們把前後的詞接成人名（例如 jung of setting）
+of
+in
+on
+at
+to
+is
+it
+as
+by
+be
+or
+if
 # 網頁版面用語（英文）
 home
 login
@@ -82,6 +95,32 @@ cookies
 privacy
 terms
 copyright
+# 串流與資料庫網站的介面字（2026-12-07 實測 #81 出現：watch、english、cast、series、episodes）
+watch
+english
+cast
+crew
+series
+season
+seasons
+episode
+episodes
+# 網站與論壇名稱（2026-12-07 實測 #81 出現：ptt、bbs、easeries 看板、ironmaiden 看板）
+ptt
+bbs
+imdb
+netflix
+reddit
+wikipedia
+dcard
+fandom
+youtube
+rottentomatoes
+easeries
+koreadrama
+japandrama
+taiwandrama
+ironmaiden
 # 中文
 我們
 你們
@@ -118,6 +157,27 @@ copyright
 分享
 更多
 閱讀
+# 中文常見動詞與副詞（2026-12-07 實測 #81 出現：最後、發現、開始）
+最後
+發現
+開始
+後來
+然後
+其實
+覺得
+知道
+一直
+看到
+時候
+自己
+大家
+現在
+# PTT 文章版面（作者、標題、時間為每篇文章的標頭欄位）
+看板
+作者
+標題
+時間
+推文
 # 本專案假資料標記
 假資料
 假資
