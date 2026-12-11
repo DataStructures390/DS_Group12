@@ -4,7 +4,7 @@
 
 - 每一節列出：要寫什麼、素材在哪個檔案、由誰提供、目前狀態。
 - 「狀態」只描述 repo 裡已有的東西；沒合併的 PR、沒跑的評估一律寫「待」，不預填數字。
-- 詳細版草稿（第 0～4、8 節已寫）：[report-draft.md](report-draft.md)。
+- 詳細版草稿（第 0～8、10、11 節已寫）：[report-draft.md](report-draft.md)。
 - 報告裡的每個數字都要能對到 `evaluation/results.md`、`notes/stage-reports/` 或測試紀錄（任務檔 D 第 2 階段規則）。
 
 ## 待確認與已決定事項
