@@ -98,9 +98,10 @@ input::placeholder { color: #6e7566; }
 .categories button[aria-pressed="true"] { background: var(--rust); border-right-color: transparent; color: #fff9eb; border-radius: 3px; }
 .categories button:hover:not([aria-pressed="true"]) { background: #e9e1d0; }
 body:not(.has-searched) .search-content { display: none; }
-.has-searched .search-area { width: min(670px,100%); margin: 0 auto 30px; }
+.has-searched .search-area { width: min(460px,100%); margin: 0 auto 30px; }
 .has-searched .vhs-deck, .has-searched .tv-feet, .has-searched .shelf-shadow { display: none; }
-.has-searched .crt-screen { aspect-ratio: auto; min-height: 165px; }
+/* Scale the whole result-page TV down while preserving its classic screen shape. */
+.has-searched .crt-screen { aspect-ratio: 4 / 3; min-height: 0; }
 .has-searched .screen-content { padding: 9px 0; }
 .has-searched .screen-heading { font-size: 24px; margin-bottom: 14px; }
 .has-searched .volume-dial, .has-searched .dial-label { display: none; }
