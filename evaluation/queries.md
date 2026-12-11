@@ -13,7 +13,9 @@
 4. 範圍外題預期是不列為目標真人影集；不填 TV ID。若系統回傳同名或相關作品，須人工檢查其媒體類型，不能把「有結果」直接當錯或對。
 5. 刁鑽題中有歧義的查詢，接受誠實的無結果／要求澄清；不可強迫系統猜中出題者心中的答案。
 6. 演員題依 `docs/aliases/actor-search.md` 規則檢查演員作品區與一般網頁續搜區，兩者分開記錄。A05「郁方」保留為防止系統亂編的負向測試，不列入命中率分母；A04 許光漢以 2019 年《想見你》電視劇為參考作品。
-7. 本文件所有題目初始狀態均為 `NOT RUN`。人工相關性、候選正確性、參演確認欄位由 D 實際測試後填寫，不得由 AI 自動補分。
+7. 短的常用字劇名（Z03「闇」、E03「Dark」）：系統辨識出預期作品（TV ID 相符）即算作品命中；正式網頁結果的相關性另外逐筆人工判斷，不因作品命中就視為網頁相關。（依 B 2026-12-11 建議）
+8. 演員作品區出現 TMDB 未排除類型的衍生短片集（例如 A01、A02 的 Breaking Bad: Original Minisodes，TV ID 337563）時，不算錯誤，但在備註欄記錄。這是演員作品篩選規則的限制，寫入報告限制段落。（依 B 2026-12-11 建議）
+9. 本文件所有題目初始狀態均為 `NOT RUN`。人工相關性、候選正確性、參演確認欄位由 D 實際測試後填寫，不得由 AI 自動補分。
 
 ## 1. 正式劇名（英文）— 6 題
 
@@ -21,7 +23,7 @@
 |---|---|---|---:|---|---|
 | E01 | Breaking Bad | Breaking Bad | 1396 | `popular-aliases.json` 英文正式別名，來源欄有 Wikipedia 條目 | NOT RUN |
 | E02 | Stranger Things | Stranger Things | 66732 | 同上，英文正式別名 | NOT RUN |
-| E03 | Dark | Dark | 70523 | 同上，英文正式別名 | NOT RUN |
+| E03 | Dark | Dark | 70523 | 同上，英文正式別名；常用字，依規則 7 作品命中與網頁相關性分開判斷 | NOT RUN |
 | E04 | Squid Game | Squid Game | 93405 | 同上，英文正式別名 | NOT RUN |
 | E05 | Game of Thrones | Game of Thrones | 1399 | 同上，英文正式別名 | NOT RUN |
 | E06 | Peaky Blinders | Peaky Blinders | 60574 | 同上，英文正式別名 | NOT RUN |
@@ -32,7 +34,7 @@
 |---|---|---|---:|---|---|
 | Z01 | 絕命毒師 | Breaking Bad | 1396 | `popular-aliases.json` 中 `zh-Hant`、`VERIFIED` 別名 | NOT RUN |
 | Z02 | 怪奇物語 | Stranger Things | 66732 | 同上，`zh-Hant`、`VERIFIED` | NOT RUN |
-| Z03 | 闇 | Dark | 70523 | 同上，`zh-Hant`、`VERIFIED` | NOT RUN |
+| Z03 | 闇 | Dark | 70523 | 同上，`zh-Hant`、`VERIFIED`；單字常用字，依規則 7 作品命中與網頁相關性分開判斷 | NOT RUN |
 | Z04 | 魷魚遊戲 | Squid Game | 93405 | 同上，`zh-Hant`、`VERIFIED` | NOT RUN |
 | Z05 | 冰與火之歌：權力遊戲 | Game of Thrones | 1399 | 同上，`zh-Hant`、`VERIFIED` | NOT RUN |
 | Z06 | 浴血黑幫 | Peaky Blinders | 60574 | 同上，`zh-Hant`、`VERIFIED` | NOT RUN |
@@ -104,9 +106,9 @@
 
 | ID | 查詢 | 已有依據的一個參演作品／TMDB TV ID | 判斷依據與人工檢查點 | 狀態 |
 |---|---|---|---|---|
-| A01 | Bryan Cranston | Breaking Bad／1396 | C 子集 S1 cast；A 的 #44 清單亦包含。前三／五筆是否集中同劇另記 | NOT RUN |
-| A02 | Aaron Paul | Breaking Bad／1396 | C 子集 S1 cast；需確認人物身分，不可把電影作品當真人影集 | NOT RUN |
-| A03 | Lee Jung-jae | Squid Game／93405 | C 子集 S4、S9 cast；韓國演員，其他有證據的真人影集亦可接受 | NOT RUN |
+| A01 | Bryan Cranston | Breaking Bad／1396 | C 子集 S1 cast；A 的 #44 清單亦包含。前三／五筆是否集中同劇另記；337563 依規則 8 只記備註 | NOT RUN |
+| A02 | Aaron Paul | Breaking Bad／1396 | C 子集 S1 cast；需確認人物身分，不可把電影作品當真人影集；337563 依規則 8 只記備註。網頁區的同名劇、字典頁依規則 6 與演員區分開記錄 | NOT RUN |
+| A03 | Lee Jung-jae | Squid Game／93405 | C 子集 S4、S9 cast。TMDB 有兩位同名人物（73249、6570862，見 12/03 實測），系統依規則停下讓使用者選擇，這是正確行為：列出同名候選且包含 73249 即算正確；選定 73249 後，作品清單要包含 Squid Game 93405。其他有證據的真人影集亦可接受。（依 B 2026-12-11 建議；73249 對應 Squid Game 主演者由 B 依 TMDB 確認，評估時再看一次人物頁） | NOT RUN |
 | A04 | 許光漢 | 想見你（2019 電視劇）／95717 | TheTVDB 條目確認 2019-11-17 首播、CTV (TW)、Original Country Taiwan，並將 TheMovieDB.com 連結指向 https://www.themoviedb.org/tv/95717；S10 中視來源支持許光漢參演。與 2022 電影版分開 | NOT RUN；TV ID 95717 已交叉確認，待實測 |
 | A05 | 郁方 | 不指定 ID／不列入命中率分母 | 組員確認：查不到可靠資料就不補；保留作為「系統不會亂編」的負向測試。記錄系統是否捏造身分或參演作品 | NOT RUN；負向測試 |
 
