@@ -1,12 +1,89 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>追劇雷達 DramaRadar | 影集搜尋</title><link rel="stylesheet" href="/style.css"></head>
-<body><header class="topbar"><a href="/" class="home-link">追劇雷達<span>DramaRadar</span></a><span class="project-label">GROUP 12</span></header>
-<main><section class="search-area" aria-label="影集搜尋">
-<div class="intro"><p class="eyebrow">找到下一段好故事</p><h1>追劇<span>雷達</span><i aria-hidden="true">.</i></h1><p class="subtitle">從一個劇名，找到你想知道的。</p></div>
-<form id="search-form" role="search"><label class="sr-only" for="q">影集名稱、別名或關鍵字</label><div class="controls"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4 4"></path></svg><input id="q" name="q" placeholder="搜尋影集名稱、別名或關鍵字" maxlength="300" autocomplete="off" enterkeyhint="search" required><button type="submit">搜尋</button></div></form>
-<div class="examples" aria-label="試試這些影集"></div></section>
-<div class="search-content"><nav class="categories" aria-label="搜尋分類"><button type="button" data-category="" aria-pressed="true">全部</button><button type="button" data-category="SERIES_INFORMATION" aria-pressed="false">影集資訊</button><button type="button" data-category="COMMUNITY_DISCUSSION" aria-pressed="false">網友討論</button><button type="button" data-category="PROFESSIONAL_REVIEW" aria-pressed="false">專業影評</button><button type="button" data-category="STREAMING_PLATFORM" aria-pressed="false">觀看平台</button></nav>
-<section id="series-info" aria-label="影集資訊" aria-live="polite" hidden></section>
-<p id="status" role="status" aria-live="polite"></p><section id="results" aria-label="搜尋結果" aria-busy="false"></section>
-<section id="site-ranking" aria-label="網站排名" hidden><button type="button" id="site-ranking-button">網站排名</button><p id="site-ranking-status" class="meta" role="status" aria-live="polite"></p><div id="site-ranking-list" aria-busy="false"></div></section></div></main>
-<footer><div><span>追劇雷達 DramaRadar · Group 12</span><section class="credits" aria-label="資料來源與致謝"><a href="https://www.themoviedb.org"><img src="/assets/tmdb.svg" alt="TMDB" width="78" height="11"></a><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p></section></div><details class="collection-details"><summary>關於搜尋資料</summary><p id="collection-info">正在讀取資料集設定…</p><p>搜尋結果的實際來源以上方說明與每筆結果的來源標記為準；影集資訊區於啟用時另外查詢 TMDB。各分類的資料覆蓋可能不同。</p></details></footer><script src="/app.js"></script></body></html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f4eddf">
+  <title>追劇雷達 DramaRadar | 轉到你的下一部好劇</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/retro-tv.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="home-link"><span class="brand-icon" aria-hidden="true"></span><span class="brand-name">追劇雷達<small>DRAMARADAR</small></span></a>
+    <span class="station-tag"><span aria-hidden="true">●</span> 好故事，持續放送中</span>
+  </header>
+  <main>
+    <section class="search-area" aria-label="影集搜尋">
+      <div class="hero-copy intro">
+        <p class="eyebrow"><span></span> TUNE IN. FIND YOUR STORY.</p>
+        <h1>生活可以快轉，<br>好故事值得<span>慢慢看。</span></h1>
+        <p class="hero-description">一個劇名、一位演員，或一段忘不了的劇情。<br class="desktop-break">轉到你的頻道，找到下一部捨不得關掉的好劇。</p>
+        <div class="hero-stamp"><span aria-hidden="true">✳</span><p>新故事，老派浪漫。<small>YOUR NEXT FAVORITE IS ON AIR.</small></p></div>
+      </div>
+      <div class="entertainment-center">
+        <div class="television">
+          <div class="tv-bezel">
+            <div class="crt-screen">
+              <div class="screen-topline"><span><i aria-hidden="true"></i> DRAMA RADAR</span><span>CH. 12</span></div>
+              <div class="screen-content">
+                <p class="screen-kicker">NOW SEARCHING FOR A GOOD STORY</p>
+                <h2 class="screen-heading">今晚，想看點什麼<span>？</span></h2>
+                <p class="screen-caption">把記得的線索，留給追劇雷達。</p>
+                <form id="search-form" role="search">
+                  <label class="sr-only" for="q">影集名稱、別名或關鍵字</label>
+                  <div class="controls">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
+                    <input id="q" name="q" placeholder="劇名、演員，或一點劇情…" maxlength="300" autocomplete="off" enterkeyhint="search" required>
+                    <button type="submit"><span aria-hidden="true">▶</span> 搜尋</button>
+                  </div>
+                </form>
+                <div class="examples" aria-label="試試這些影集"></div>
+              </div>
+              <div class="screen-bottomline" aria-hidden="true"><span>STEREO</span><span>▰ ▰ ▰ ▰ ▰</span><span>GOOD STORIES ONLY</span></div>
+            </div>
+          </div>
+          <div class="tv-panel" aria-hidden="true">
+            <div class="channel-display">12</div>
+            <span class="dial-label">CHANNEL</span><div class="tv-dial channel-dial"></div>
+            <span class="dial-label">VOLUME</span><div class="tv-dial volume-dial"></div>
+            <div class="speaker-grille"></div>
+          </div>
+          <div class="tv-brand" aria-hidden="true"><span>DramaRadar <small>COLOR TELEVISION</small></span><span><i></i> POWER</span></div>
+        </div>
+        <div class="tv-feet" aria-hidden="true"><span></span><span></span></div>
+        <div class="vhs-deck" aria-hidden="true">
+          <div class="cassette-slot"><span class="tape-reel"></span><span class="tape-label">A TAPE FULL OF STORIES<small>DRAMARADAR VIDEO CLUB</small></span><span class="tape-reel"></span></div>
+          <div class="deck-controls"><div class="deck-display">READY <span>▶</span></div><div class="deck-keys"><span>◀◀</span><span>▶</span><span>Ⅱ</span><span>■</span></div></div>
+          <span class="vhs-mark">VHS <small>HI-FI STEREO</small></span>
+        </div>
+        <div class="shelf-shadow" aria-hidden="true"></div>
+      </div>
+    </section>
+    <div class="search-content">
+      <div class="channel-guide-heading"><span>THE CHANNEL GUIDE</span><span>選一個頻道，開始你的故事 <i aria-hidden="true">↘</i></span></div>
+      <nav class="categories" aria-label="搜尋分類">
+        <button type="button" data-category="" aria-pressed="true">全部頻道</button>
+        <button type="button" data-category="SERIES_INFORMATION" aria-pressed="false">影集資訊</button>
+        <button type="button" data-category="COMMUNITY_DISCUSSION" aria-pressed="false">網友討論</button>
+        <button type="button" data-category="PROFESSIONAL_REVIEW" aria-pressed="false">專業影評</button>
+        <button type="button" data-category="STREAMING_PLATFORM" aria-pressed="false">觀看平台</button>
+      </nav>
+      <div class="home-guide">
+        <div><span class="guide-number">01 / TITLE</span><h3>從熟悉的劇名開始</h3><p>正式名稱、中文譯名，找到故事的入口。</p></div>
+        <div><span class="guide-number">02 / CAST</span><h3>跟著喜歡的演員走</h3><p>從一位演員，發現更多值得收藏的作品。</p></div>
+        <div><span class="guide-number">03 / A LITTLE CLUE</span><h3>只記得一點，也沒關係</h3><p>試著描述劇情，看看雷達找到什麼線索。</p></div>
+      </div>
+      <section id="series-info" aria-label="影集資訊" aria-live="polite" hidden></section>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section id="results" aria-label="搜尋結果" aria-busy="false"></section>
+      <section id="site-ranking" aria-label="網站排名" hidden><button type="button" id="site-ranking-button">網站排名</button><p id="site-ranking-status" class="meta" role="status" aria-live="polite"></p><div id="site-ranking-list" aria-busy="false"></div></section>
+    </div>
+  </main>
+  <footer>
+    <div><span class="footer-brand">GOOD STORIES NEVER GO OUT OF STYLE.</span><p>追劇雷達 DramaRadar · Group 12</p><section class="credits" aria-label="資料來源與致謝"><a href="https://www.themoviedb.org"><img src="/assets/tmdb.svg" alt="TMDB" width="78" height="11"></a><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p></section></div>
+    <details class="collection-details"><summary>關於搜尋資料 <span aria-hidden="true">＋</span></summary><p id="collection-info">正在讀取資料集設定…</p><p>搜尋結果的實際來源以上方說明與每筆結果的來源標記為準；影集資訊區於啟用時另外查詢 TMDB。各分類的資料覆蓋可能不同。</p></details>
+  </footer>
+  <script src="/app.js"></script>
+</body>
+</html>
