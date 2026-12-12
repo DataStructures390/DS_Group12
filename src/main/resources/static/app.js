@@ -144,11 +144,15 @@ function mediaGroupOf(item) {
 }
 // Work info from TMDB (A's contract for #88): { title, mediaType, tmdbUrl } or null.
 // The backend sends it once B's recognizer exists; null is the normal case, so nothing is shown.
-// tmdbUrl is used as given, never built here; it must be a TMDB /tv/ or /movie/ page.
+// tmdbUrl comes from the backend; the front end never invents an ID. It must be an HTTPS TMDB
+// /tv/ or /movie/ page (with or without www, optionally /tv/1399-slug). Only the type and ID are
+// kept, so query strings, fragments and slugs are dropped: https://www.themoviedb.org/tv/1399.
 function tmdbWorkUrl(value) {
   try {
     const url = new URL(value);
-    return url.origin === 'https://www.themoviedb.org' && /^\/(tv|movie)\/[1-9][0-9]*$/.test(url.pathname) ? url.href : null;
+    if (url.protocol !== 'https:' || !['www.themoviedb.org', 'themoviedb.org'].includes(url.hostname) || url.port) return null;
+    const match = /^\/(tv|movie)\/([1-9][0-9]*)(?:-[^/]*)?\/?$/.exec(url.pathname);
+    return match ? `https://www.themoviedb.org/${match[1]}/${match[2]}` : null;
   } catch { return null; }
 }
 function workCard(work) {
