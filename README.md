@@ -200,22 +200,29 @@ PTT、Dcard、Wikipedia、TMDB、Rotten Tomatoes、豆瓣與官方串流服務�
 
 ## 7. 進度看板
 
-**最後文件更新：2026-11-29。此表只紀錄已驗證的工作，不能把計畫當作完工。以下成果在功能分支上，尚未合併 main。**
+**最後文件更新：2026-12-12。此表只紀錄已驗證的工作，不能把計畫當作完工。以下成果都已合併進 `main`（至 PR #97）；PR 編號可在 GitHub 查到。** 較細的分工與階段狀態見 [STATUS](docs/STATUS.md) 與 [DEMO_STAGES](docs/DEMO_STAGES.md)（這兩份最後更新在 12/03，部分狀態比本表舊）。
 
 | Item | Status | Evidence |
 |:--|:--|:--|
 | 專題主題與十項方向 | 完成 | [PROJECT_SPEC](docs/PROJECT_SPEC.md) |
 | 多語言需求與搜尋規則 | 完成規劃 | [PROJECT_SPEC](docs/PROJECT_SPEC.md) |
 | 開發及測試分期 | 完成規劃 | [ROADMAP](docs/ROADMAP.md) |
-| Java/Maven 基礎架構 | 完成：本機 clean verify 224 個測試通過（2026-11-29） | [pom.xml](pom.xml)、[src](src) |
+| Java/Maven 基礎架構 | 完成：本機 clean verify 811 個測試全部通過（2026-12-12） | [pom.xml](pom.xml)、[src](src) |
 | 本地 Inverted Index、URL 去重、PriorityQueue 排名 | 完成並有自動測試 | [ALGORITHM_VALIDATION](docs/ALGORITHM_VALIDATION.md) |
 | SQLite 與 3 部人工核對多語影集 | 完成 | [CURATED_COLLECTION](docs/CURATED_COLLECTION.md) |
 | TMDB 影集資訊區 | 完成：Breaking Bad 即時辨識已實測 | [TMDB_LIVE_RUNBOOK](docs/TMDB_LIVE_RUNBOOK.md) |
-| TMDB 熱門 500 部基本資料 | 完成：2026-11-16 實際匯入 500 部，英文／原文名稱可搜尋；中文等別名待補 | [POPULAR_CATALOG](docs/POPULAR_CATALOG.md) |
-| 網頁搜尋（Brave） | 部分：假資料版介面與排名完成；真實連線待選定方案與金鑰 | [BRAVE_SEARCH_FIXTURE](docs/BRAVE_SEARCH_FIXTURE.md) |
-| 搜尋介面（追劇雷達 DramaRadar） | 完成：分類頁籤、分數說明、手機窄版 | [static](src/main/resources/static) |
-| AI Fallback | 待開發 | — |
-| 期末展示與評估 | 待開發 | — |
+| TMDB 熱門影集基本資料 | 完成：2026-11-16 實際匯入全球熱門 500 部；韓日台陸各國補抓程式已合併（#50），實際部數以 A 本機匯入紀錄為準 | [POPULAR_CATALOG](docs/POPULAR_CATALOG.md) |
+| 各語劇名與別名（「絕命毒師」找到 Breaking Bad） | 完成並有涵蓋率檢查（#30、#35、#36、#46、#61 等） | [aliases/coverage](docs/aliases/coverage.md) |
+| 演員找影集 | 完成（#32、#54） | [aliases/actor-search](docs/aliases/actor-search.md)、[TMDB_PERSON_SOURCE](docs/TMDB_PERSON_SOURCE.md) |
+| 網頁搜尋 | 完成：預設 Tavily（#52），Brave 備用；都可改用假資料離線展示 | 本文〈Tavily 搜尋〉一節、[BRAVE_SEARCH_FIXTURE](docs/BRAVE_SEARCH_FIXTURE.md) |
+| 第 1 階段：整頁文字關鍵字分數 | 完成（#57、#62、#64） | [PAGE_CONTENT_KEYWORDS](docs/PAGE_CONTENT_KEYWORDS.md) |
+| 第 2 階段：網站排名（網站樹） | 完成並於 12/07 真實實測（#70、#74） | [fallback/site-tree](docs/fallback/site-tree.md)、[實測報告](notes/stage-reports/2026-12-07-stage2-4-live.md) |
+| 第 4 階段：相關關鍵字 | 完成並於 12/07 真實實測；之後排除中文碎片與網站名（#80、#93） | [aliases/related-keywords](docs/aliases/related-keywords.md) |
+| AI 補救流程（Gemini 只給候選劇名，需重新搜尋驗證） | 完成（#21、#23、#44、#90）；預設 `ai.provider=none` | [fallback/design](docs/fallback/design.md) |
+| 搜尋介面（追劇雷達 DramaRadar） | 完成：分類頁籤、分數說明、手機版（#72）、復古電視風格（#95）、延伸結果與 TMDB 作品卡（#91） | [static](src/main/resources/static) |
+| 評估（題庫、自動評估程式） | 已建立題庫與評估程式（#71、#78、#92、#96） | [EVAL_RUNNER](evaluation/EVAL_RUNNER.md)、[queries](evaluation/queries.md) |
+| 期末報告與圖表 | 草稿進行中（#85、#86、#87、#97） | [report](docs/report/README.md) |
+| 期末展示（12/17） | 待進行 | [DEMO_STAGES](docs/DEMO_STAGES.md) |
 
 ## 8. 預計的程式架構
 
