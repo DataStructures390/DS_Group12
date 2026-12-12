@@ -128,6 +128,60 @@ function relatedKeywordsSection(keywords) {
   return section;
 }
 // Out-of-scope links: never ranked, never counted as results; always labelled as unverified.
+// Grouped by media type (#88). C's MediaType values arrive as item.mediaType once A wires them;
+// until then the existing reason text (動畫／電影／綜藝／實境／其他非影集) decides the group.
+const MEDIA_GROUPS = [
+  { type: 'ANIMATION', reason: '動畫', label: '動畫' },
+  { type: 'MOVIE', reason: '電影', label: '電影' },
+  { type: 'VARIETY', reason: '綜藝', label: '綜藝' },
+  { type: 'REALITY', reason: '實境', label: '實境節目' },
+  { type: 'OTHER', reason: null, label: '其他（類型未確認）' },
+];
+function mediaGroupOf(item) {
+  const byType = MEDIA_GROUPS.find(g => g.type === item.mediaType);
+  if (byType) return byType;
+  return MEDIA_GROUPS.find(g => g.reason && g.reason === item.reason) || MEDIA_GROUPS[MEDIA_GROUPS.length - 1];
+}
+// Work info from TMDB (A's contract for #88): { title, mediaType, tmdbUrl } or null.
+// The backend sends it once B's recognizer exists; null is the normal case, so nothing is shown.
+// tmdbUrl is used as given, never built here; it must be a TMDB /tv/ or /movie/ page.
+function tmdbWorkUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.origin === 'https://www.themoviedb.org' && /^\/(tv|movie)\/[1-9][0-9]*$/.test(url.pathname) ? url.href : null;
+  } catch { return null; }
+}
+function workCard(work) {
+  if (!work || typeof work.title !== 'string' || !work.title.trim()) return null;
+  const box = element('div', undefined, 'work-card');
+  const group = MEDIA_GROUPS.find(g => g.type === work.mediaType);
+  box.append(element('span', group ? `TMDB 作品 · ${group.label}` : 'TMDB 作品', 'work-card-label'),
+    element('span', work.title, 'work-card-title'));
+  const href = tmdbWorkUrl(work.tmdbUrl);
+  if (href) {
+    const link = element('a', '在 TMDB 查看作品 →');
+    link.href = href;
+    link.setAttribute('aria-label', `在 TMDB 查看 ${work.title}`);
+    box.append(link);
+  }
+  return box;
+}
+function outOfScopeCard(item) {
+  const card = element('article', undefined, 'result out-of-scope-item');
+  const work = workCard(item.work);
+  if (work) card.append(work);
+  card.append(element('p', `${item.notice} · ${sourceLabel(item)}`, 'meta'));
+  // Visually a result title; announced one level below the group heading.
+  const heading = element('h2');
+  heading.setAttribute('aria-level', '4');
+  const href = FIXTURE_SOURCES.has(item.source) ? null : openableUrl(item.url);
+  const title = element(href ? 'a' : 'span', item.title);
+  if (href) title.href = href;
+  heading.append(title);
+  card.append(heading);
+  if (item.snippet) card.append(element('p', item.snippet));
+  return card;
+}
 function renderOutOfScope(data) {
   const items = data.outOfScope || [];
   if (!items.length) return;
@@ -135,17 +189,18 @@ function renderOutOfScope(data) {
   section.setAttribute('aria-label', '延伸結果（不在收錄範圍）');
   // The service message already carries the spec's "你可能想找" prompt; keep the heading factual.
   section.append(element('h2', '延伸結果（不在收錄範圍、未經作品驗證）', 'out-of-scope-heading'));
-  for (const item of items) {
-    const card = element('article', undefined, 'result out-of-scope-item');
-    card.append(element('p', `${item.notice} · ${item.reason} · ${sourceLabel(item)}`, 'meta'));
-    const heading = element('h2');
-    const href = FIXTURE_SOURCES.has(item.source) ? null : openableUrl(item.url);
-    const title = element(href ? 'a' : 'span', item.title);
-    if (href) title.href = href;
-    heading.append(title);
-    card.append(heading);
-    if (item.snippet) card.append(element('p', item.snippet));
-    section.append(card);
+  section.append(element('p', '以下不是真人影集，不計入搜尋結果與排名，依類型分組，各組保留服務回傳的順序。', 'meta out-of-scope-note'));
+  const groups = new Map(MEDIA_GROUPS.map(g => [g, []]));
+  for (const item of items) groups.get(mediaGroupOf(item)).push(item);
+  for (const [group, members] of groups) {
+    if (!members.length) continue;
+    const box = element('section', undefined, 'out-of-scope-group');
+    box.dataset.mediaType = group.type;
+    const title = element('h3', undefined, 'out-of-scope-group-heading');
+    title.append(element('span', group.label, 'media-badge'), element('span', `${members.length} 筆`, 'media-count'));
+    box.append(title);
+    for (const item of members) box.append(outOfScopeCard(item));
+    section.append(box);
   }
   results.append(section);
 }
