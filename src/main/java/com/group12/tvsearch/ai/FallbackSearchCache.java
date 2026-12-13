@@ -49,7 +49,8 @@ public final class FallbackSearchCache<K,V> {
                 V value=loader.get();
                 synchronized(this) {
                     if (cacheable.test(value)) {
-                        while(entries.size()>=capacity) entries.remove(entries.keySet().iterator().next());
+                        // A put() of this key during the load replaces it in place; evict only for a new key.
+                        if(!entries.containsKey(key)) while(entries.size()>=capacity) entries.remove(entries.keySet().iterator().next());
                         entries.put(key,new Entry<>(value,clock.instant().plus(ttl)));
                     }
                     flights.remove(key); future.complete(value);
