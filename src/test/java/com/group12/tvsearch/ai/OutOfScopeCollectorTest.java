@@ -45,7 +45,7 @@ class OutOfScopeCollectorTest {
         var out=collector.results(List.of(rows.get(0)),List.of(ai));
         assertEquals(5,out.size()); assertTrue(out.stream().noneMatch(r -> r.url().endsWith("p0") || r.url().endsWith("p1")));
     }
-    @Test void onlyExistingFallbackSearchesAreUsedAndSnapshotAddsNoCalls() throws Exception {
+    @Test void disabledBroadeningUsesOnlyExistingSearchesAndSnapshotAddsNoCalls() throws Exception {
         var calls=new AtomicInteger();
         WebSearchClient web=new WebSearchClient() {
             public List<SearchResult> search(String q,int n) { return List.of(); }
@@ -56,6 +56,7 @@ class OutOfScopeCollectorTest {
         var people=new TmdbConfiguration().personCreditsSource(new NoOpTmdbClient(),"none");
         var integration=new FallbackIntegration(web,new NoOpTmdbClient(),people,new ActorRecognizer(people,q -> false),
             new ActorSeriesFinder(people),new NoOpAiSuggester(),q -> List.of(),Optional.empty(),Optional.empty(),null,"unused",300,256,1,2,6,3,45,5,10,60);
+        integration.configureHints(false,true);
         var first=integration.search("[假資料] unknown",10,null,null);
         assertTrue(first.results().isEmpty()); assertEquals(1,first.outOfScope().size());
         assertEquals(3,calls.get()); assertEquals(3,first.diagnostics().logicalSearches());

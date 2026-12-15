@@ -32,6 +32,17 @@ public final class FallbackIntegration {
     private final FallbackSearchCache<String,SearchResponse> snapshots;
     private final QueryProcessor processor=new QueryProcessor();
 
+    private final CharacterHints characterHints = new CharacterHints();
+    private boolean broadenScope = true;
+    private boolean animationHints = true;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void configureHints(@Value("${search.fallback.broaden-scope-enabled:true}") boolean broaden,
+                        @Value("${search.character-hints.animation:true}") boolean animation) {
+        broadenScope = broaden;
+        animationHints = animation;
+    }
+
     public FallbackIntegration(WebSearchClient web,TmdbClient tmdb,PersonCreditsSource people,
             ActorRecognizer actorRecognizer,ActorSeriesFinder actorFinder,AiSuggester ai,KeywordExpander aliases,
             Optional<PopularSearchProvider> popular,Optional<CuratedSearchProvider> curated,LocalSearchProvider local,
@@ -69,7 +80,10 @@ public final class FallbackIntegration {
         if(normalized.isBlank()) return new SearchResponse(query,"EMPTY_QUERY","請輸入影集名稱。",List.of());
         if(query.length()>300 || normalized.length()>300) return new SearchResponse(query,"QUERY_TOO_LONG","請使用 300 字以內的查詢。",List.of());
         if(personId!=null && personId<=0) return new SearchResponse(query,"INVALID_PERSON_ID","演員 ID 必須是正整數。",List.of());
-        var loaded=snapshots.get(normalized+"\u0000"+personId,() -> run(query,personId),response ->
+        var selection = personId == null ? characterHints.resolve(query, catalog, animationHints)
+            : new CharacterHints.Selection(query, List.of());
+        String effective = selection.query();
+        var loaded=snapshots.get(processor.normalize(effective)+"\u0000"+personId,() -> run(effective,personId),response ->
             !Set.of("PROVIDER_ERROR","TIMEOUT","INTERRUPTED","LIMIT_REACHED","INVALID_SELECTION","CATALOG_EXPIRED").contains(response.status()));
         var response=loaded.value();
         var results=response.results().stream().filter(r -> category==null || r.result().category()==category)
@@ -82,7 +96,8 @@ public final class FallbackIntegration {
         String baseMessage=results.isEmpty() && !response.outOfScope().isEmpty() && !response.results().isEmpty()
             ? OutOfScopeCollector.EMPTY_MESSAGE:response.message();
         String message=baseMessage+(loaded.hit()?"（重用尚未到期的搜尋快照，未發出新的網頁請求。）":"");
-        return new SearchResponse(query,status,message,results,candidates,response.aiNotice(),response.trace(),response.actor(),d,response.seriesCandidates(),response.relatedKeywords(),response.outOfScope());
+        if (!effective.equals(query)) message = "「"+query+"」對應《"+effective+"》的角色，已改用劇名搜尋。"+message;
+        return new SearchResponse(query,status,message,results,candidates,response.aiNotice(),response.trace(),response.actor(),d,response.seriesCandidates(),response.relatedKeywords(),response.outOfScope(),selection.hints());
     }
 
     private SearchResponse local(String q) {
@@ -136,13 +151,17 @@ public final class FallbackIntegration {
         }
         var actorState=new java.util.concurrent.atomic.AtomicReference<>(ActorSearchResult.empty());
         Recognition recognition=known.size()>1?Recognition.AMBIGUOUS:known.size()==1?Recognition.RECOGNIZED:Recognition.UNRECOGNIZED;
-        WebSearchClient search=(term,max) -> {
-            var localRows=local(term).results().stream().map(ScoredSearchResult::result).toList();
+        WebSearchClient webOnly=(term,max) -> {
             var outcome=web.searchOutcome(term,50);
             webCalls.addAndGet(outcome.requests()); if(outcome.cacheHit()) hits.incrementAndGet();
             if(outcome.failed()) { problem.set(outcome.problem()); throw new IllegalStateException("網頁搜尋無法使用。"); }
-            extensions.fetched(outcome.results());
-            var rows=new ArrayList<>(localRows); rows.addAll(outcome.results());
+            return outcome.results();
+        };
+        WebSearchClient search=(term,max) -> {
+            var localRows=local(term).results().stream().map(ScoredSearchResult::result).toList();
+            var raw=webOnly.search(term,max);
+            extensions.fetched(raw);
+            var rows=new ArrayList<>(localRows); rows.addAll(raw);
             return new ResultMerger().deduplicate(rows);
         };
         var ports=new FallbackPorts(search,aliases,term -> {
@@ -166,6 +185,9 @@ public final class FallbackIntegration {
                 }
                 catch(TmdbAccessException e) { problem.set("影集驗證暫時無法使用。"); throw e; }
             },(name,candidate) -> actors.participation(candidate,verifier),new AiFallbackAdapter(ai,aiCalls::addAndGet,problem::set));
+        // Only C's filtered extensions may cross from this extra web lookup into the response.
+        if (broadenScope) ports = ports.withBroadenSearch((term,max) ->
+            extensions.mediaFirst(webOnly.search(term,max)));
         var outcome=new FallbackEngine(policy,ports).search(new Request(engineQuery,null,known.isEmpty(),50));
         var actor=actorState.get();
         var formal=new ArrayList<SearchResult>(); outcome.results().forEach(r -> formal.add(verifier.verifiedResult(r.result())));
@@ -190,6 +212,7 @@ public final class FallbackIntegration {
         var pendingReasons=verifier.pendingReasons();
         pendingReasons.forEach(reason -> traces.add(new Trace(Stage.VERIFY,query,0,"待確認，未列入正式結果："+reason)));
         if(!pendingReasons.isEmpty()) message+=" 有網頁因同名作品或證據不足待確認，未列入正式結果。";
+        extensions.broadened(outcome.extensions());
         var outOfScope=extensions.results(formal,candidates);
         if(formal.isEmpty() && !outOfScope.isEmpty()) message=OutOfScopeCollector.EMPTY_MESSAGE
             +(problem.get()==null?"":" "+problem.get());
