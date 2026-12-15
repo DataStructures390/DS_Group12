@@ -35,7 +35,8 @@ class FallbackIntegrationTest {
             new ActorSeriesFinder(source),new NoOpAiSuggester(),q -> List.of(),Optional.empty(),
             Optional.of(new CuratedSearchProvider(temporary.resolve("curated.sqlite").toString())),null,"unused",300,256,1,2,6,3,45,5,10,60);
         var first=integration.search("Breaking Bad",10,null,null);
-        assertEquals("PROVIDER_ERROR",first.status()); assertEquals(5,first.results().size());
+        assertEquals("PROVIDER_ERROR",first.status()); assertEquals(4,first.results().size());
+        assertEquals(1,first.results().stream().filter(r -> r.result().url().startsWith("https://zh.wikipedia.org/")).count());
         assertTrue(first.message().contains("網頁搜尋額度已用完"));
         var second=integration.search("Breaking Bad",10,null,null);
         assertFalse(second.diagnostics().snapshotHit()); assertEquals(2,calls.get());

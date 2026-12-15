@@ -80,9 +80,12 @@ const snapshotNotice = '（重用尚未到期的搜尋快照，未發出新的�
 function searchSummary(data) {
   const message = (data.message || '').replace(snapshotNotice, '').trim();
   const cached = data.diagnostics?.snapshotHit || data.message?.includes(snapshotNotice);
-  const aiFailed = /GEMINI_API_KEY|AI (服務|金鑰|呼叫次數|請求|補救未啟用)/.test(message)
+  const webLimit = /網頁搜尋(?:額度|次數)已?用完|(?:Tavily|Brave) 查詢次數已達上限/.test(message);
+  const aiLimit = /AI 呼叫次數已達上限|AI 服務.*額度用盡/.test(message);
+  const aiFailed = aiLimit || /GEMINI_API_KEY|AI (服務|金鑰|呼叫次數|請求|補救未啟用)/.test(message)
     || (data.status === 'TIMEOUT' && data.diagnostics?.aiRequests > 0);
-  const unavailable = aiFailed || data.aiNotice?.includes('略過 AI 補救');
+  // A skipped AI stage is not evidence of a Gemini failure.
+  const aiWarning = aiLimit ? 'AI 建議次數用完。' : aiFailed ? 'AI 建議暫時無法使用，可稍後再試。' : '';
   const count = data.results.length;
   const names = [...new Set([
     ...(data.aiCandidates || []).map(candidate => candidate.candidate),
@@ -109,15 +112,16 @@ function searchSummary(data) {
       ? ` 可試試 ${collectionExamples.map(q => '「' + q + '」').join('、')}，或切換分類。`
       : ' 請檢查關鍵字或切換分類。';
   }
-  return { headline, cached, unavailable, state: count ? 'ok' : empty ? 'empty' : 'notice' };
+  if (webLimit) headline = (count ? count + ' 筆結果。' : '') + '網頁搜尋次數用完。';
+  return { headline, cached, aiWarning, state: count ? 'ok' : empty ? 'empty' : 'notice' };
 }
 
 function renderResults(data) {
   results.replaceChildren();
   const summary = searchSummary(data);
   setStatus(summary.headline, summary.state);
-  if (summary.unavailable) {
-    results.append(element('p', 'AI 建議暫時無法使用，可稍後再試。', 'ai-unavailable'));
+  if (summary.aiWarning) {
+    results.append(element('p', summary.aiWarning, 'ai-unavailable'));
   }
   if (data.characterHints?.length) results.append(characterHintsSection(data.characterHints));
   const related = relatedKeywordsSection(data.relatedKeywords);
@@ -134,7 +138,7 @@ function renderResults(data) {
     results.append(toggle);
   }
   data.results.forEach((item, index) => results.append(resultCard(item, index + 1)));
-  renderAiCandidates(data, summary.unavailable);
+  renderAiCandidates(data, !!summary.aiWarning);
   renderOutOfScope(data);
   renderFallback(data, summary.cached);
   if (summary.state === 'empty' && category) {
@@ -404,14 +408,18 @@ async function loadSeries(query) {
       panel.replaceChildren(element('p', '暫時無法取得影集資訊，下方搜尋不受影響。'));
   } finally { if (metadataRequest === request) panel.setAttribute('aria-busy', 'false'); }
 }
+function hasSearchTerm(query) {
+  return /[\p{L}\p{Nd}]/u.test(query.replace(/[0-9]\uFE0F?\u20E3/gu, ''));
+}
+
 async function search(query = input.value.trim(), refreshMetadata = true) {
   activeRequest?.abort();
   const request = new AbortController();
   activeRequest = request;
   results.replaceChildren();
-  if (!query) {
-    // A whitespace-only submit passes the `required` check. Clear the previous search too,
-    // so the old series panel does not linger and category tabs do not re-run the old query.
+  if (!hasSearchTerm(query)) {
+    document.body.classList.add('has-searched');
+    // Clear stale metadata and category state before any network request.
     submittedQuery = '';
     metadataRequest?.abort();
     metadataRequest = undefined;
@@ -419,12 +427,10 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
     panel.replaceChildren();
     panel.hidden = true;
     panel.setAttribute('aria-busy', 'false');
-    setStatus('請輸入影集名稱或關鍵字。', 'notice');
+    setStatus('請輸入劇名、角色或演員名。', 'notice');
     resetSiteRanking('');
     results.setAttribute('aria-busy', 'false');
-    // Before the first search the status line is hidden, so let the browser point at the box.
-    input.value = '';
-    input.reportValidity();
+    status.focus();
     return;
   }
   if (query !== submittedQuery) selectedPersonId = undefined;
@@ -531,6 +537,7 @@ async function loadSiteRanking() {
   }
 }
 siteButton.addEventListener('click', loadSiteRanking);
+form.noValidate = true; // Show the same accessible prompt for blank and symbol-only input.
 form.addEventListener('submit', event => { event.preventDefault(); search(); });
 document.querySelectorAll('[data-category]').forEach(button => button.addEventListener('click', () => {
   category = button.dataset.category;

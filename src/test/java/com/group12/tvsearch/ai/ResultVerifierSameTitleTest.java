@@ -161,4 +161,28 @@ class ResultVerifierSameTitleTest {
             page("https://en.wikipedia.org/wiki/Darkness", "[假資料] Dark - Wikipedia",
                 "[假資料] Darkness is the absence of light")));
     }
+
+    @Test void generalEntriesCannotPassEvenIfTheyMentionTheShow() {
+        var catalog = new ResultVerifier.Catalog();
+        catalog.add(70523,"Dark");
+        var verifier = new ResultVerifier(catalog,new NoOpTmdbClient());
+        var q = new VerificationQuery("Dark","Dark",Stage.ORIGINAL,null);
+        for (String title : List.of("Dark (disambiguation)", "Dark Synonyms & Antonyms", "Dark 消歧義"))
+            assertFalse(verifier.verify(q,page("https://reference.example/entry","[假資料] "+title,"Dark (2017 TV series)")));
+        assertFalse(verifier.verify(q,page("https://en.wikipedia.org/wiki/Dark_%28disambiguation%29",
+            "[假資料] Dark","2017 TV series")));
+        assertFalse(verifier.verify(q,page("https://www.thesaurus.com/browse/dark","[假資料] Dark","TV series")));
+    }
+
+    @Test void singleWordNeedsWorkEvidenceOnWebPages() {
+        var catalog = new ResultVerifier.Catalog();
+        catalog.add(70523,"Dark");
+        catalog.addYear(70523,2017);
+        var verifier = new ResultVerifier(catalog,new NoOpTmdbClient());
+        var q = new VerificationQuery("Dark","Dark",Stage.ORIGINAL,null);
+        assertFalse(verifier.verify(q,page("https://review.example/a","[假資料] Dark","")));
+        assertTrue(verifier.verify(q,page("https://review.example/a","[假資料] Dark (2017)","")));
+        assertTrue(verifier.verify(q,page("https://review.example/title/abc","[假資料] Dark","")));
+        assertTrue(verifier.verify(q,page("https://review.example/a","[假資料] Dark","Season 2 episode 3")));
+    }
 }

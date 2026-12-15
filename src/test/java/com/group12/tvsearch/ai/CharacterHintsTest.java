@@ -128,4 +128,18 @@ class CharacterHintsTest {
         assertFalse(direct.message().contains("海森堡"));
         assertEquals(List.of("絕命毒師"),calls);
     }
+
+    @Test void symbolsAndEmojiNeverReachTheProviderButNumericTitlesCan() throws Exception {
+        var calls = new CopyOnWriteArrayList<String>();
+        var service = integration((q,n) -> { calls.add(q); return List.of(); });
+        for (String query : List.of("   ","？！……！！！","🎬🍎","1️⃣","👨‍👩‍👧","🆒")) {
+            var response = service.search(query,10,null,null);
+            assertEquals("EMPTY_QUERY",response.status());
+            assertEquals(0,response.diagnostics().webRequests());
+            assertNull(response.aiNotice());
+        }
+        assertTrue(calls.isEmpty());
+        service.search("24",10,null,null);
+        assertEquals("24",calls.get(0));
+    }
 }

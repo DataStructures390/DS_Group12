@@ -42,15 +42,15 @@ final class OutOfScopeCollector {
         }
     }
     private void remember(OutOfScopeResult result) {
-        String url = result.url();
+        String url = ResultMerger.articleKey(result.url());
         var previous=rejected.get(url);
         if (previous == null || (previous.reason().equals("其他非影集")
                 && (genericPage(previous) || !genericPage(result)))) rejected.put(url,result);
     }
     synchronized List<OutOfScopeResult> results(List<SearchResult> formal,List<AiCandidateResult> ai) {
-        var verified=new HashSet<String>(); formal.forEach(r -> verified.add(ResultMerger.canonicalUrl(r.url())));
-        ai.forEach(c -> c.results().forEach(r -> verified.add(ResultMerger.canonicalUrl(r.result().url()))));
-        return rejected.values().stream().filter(r -> !verified.contains(r.url()))
+        var verified=new HashSet<String>(); formal.forEach(r -> verified.add(ResultMerger.articleKey(r.url())));
+        ai.forEach(c -> c.results().forEach(r -> verified.add(ResultMerger.articleKey(r.result().url()))));
+        return rejected.values().stream().filter(r -> !verified.contains(ResultMerger.articleKey(r.url())))
             .sorted(Comparator.comparing(OutOfScopeCollector::genericPage)).limit(5).toList();
     }
     // Stable grouping only: no relevance score, no change in order within either group.

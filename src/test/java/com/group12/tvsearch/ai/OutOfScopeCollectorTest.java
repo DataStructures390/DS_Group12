@@ -81,4 +81,15 @@ class OutOfScopeCollectorTest {
         assertTrue(response.outOfScope().isEmpty());
         assertThrows(UnsupportedOperationException.class,()->response.outOfScope().add(new OutOfScopeResult("[假資料]","https://extension.example/","","動畫","FIXTURE")));
     }
+
+    @Test void chineseWikiVariantsDoNotRepeatWithinOrAcrossSections() {
+        var collector = new OutOfScopeCollector();
+        var variants = List.of("https://zh.wikipedia.org/zh-hans/绝命毒师","https://zh.wikipedia.org/zh-tw/絕命毒師")
+            .stream().map(url -> new SearchResult(url,"[假資料] 絕命毒師","","TAVILY",
+                ResultCategory.SERIES_INFORMATION,0,0,0,0)).toList();
+        collector.fetched(variants);
+        variants.forEach(collector::unverified);
+        assertEquals(1,collector.results(List.of(),List.of()).size());
+        assertTrue(collector.results(List.of(variants.get(0)),List.of()).isEmpty());
+    }
 }

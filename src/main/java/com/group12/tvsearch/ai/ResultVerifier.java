@@ -111,13 +111,20 @@ public final class ResultVerifier {
         "dictionary.cambridge.org","collinsdictionary.com","oxfordlearnersdictionaries.com","oed.com","thefreedictionary.com",
         "vocabulary.com","ldoceonline.com","urbandictionary.com","moedict.tw","dict.revised.moe.edu.tw",
         "dict.concised.moe.edu.tw","zdic.net","hanyu.baidu.com","dict.naver.com","kotobank.jp","weblio.jp","jisho.org",
-        "dictionary.goo.ne.jp","dict.youdao.com","dict.cn");
+        "dictionary.goo.ne.jp","dict.youdao.com","dict.cn",
+        "thesaurus.com","synonyms.com","wordhippo.com","powerthesaurus.org","vocabulary.com.tw");
     /** Encyclopedias: an article counts only when its title, snippet or URL marks it as a TV series. */
     static final List<String> ENCYCLOPEDIA_HOSTS=List.of("wikipedia.org","wikiwand.com","baike.baidu.com",
         "baike.sogou.com","baike.so.com","namu.wiki","britannica.com");
     static final List<String> SERIES_MARKERS=List.of("tv series","television series","tv show","television show",
         "miniseries","mini-series","limited series","web series","drama series","sitcom","tv_series","tv_program",
         "電視劇","电视剧","影集","劇集","剧集","連續劇","连续剧","迷你劇","迷你剧","電視節目","电视节目","ドラマ","드라마");
+    private static final Pattern GENERAL_ENTRY = Pattern.compile(
+        "\\b(?:disambiguation|synonyms?|antonyms?|thesaurus|dictionary|definition)\\b|消歧[義义]|同[義义][詞词]|反[義义][詞词]");
+    private static final Pattern EPISODE = Pattern.compile(
+        "\\b(?:episodes?|season\\s*\\d+|s\\d+e\\d+)\\b|第[一二三四五六七八九十0-9]+[集季]|美劇|美剧|德劇|德剧");
+    private static final Pattern WORK_PATH = Pattern.compile(
+        "/(?:tv|series|shows|title|tv-shows)/[^/]+");
     /** Only years stated as the work's premiere; posting dates and review years are ignored on purpose. */
     private static final Pattern PREMIERE_YEAR=Pattern.compile(
         "(19\\d{2}|20\\d{2})\\s*年\\s*(?:首播|開播|开播)"
@@ -187,8 +194,12 @@ public final class ResultVerifier {
             if(!normalized.isBlank() && contains(text,normalized)) matched.add(normalized);
         }
         if(matched.isEmpty()) return reject("標題與摘要沒有這部影集的名稱");
+        String path = host == null ? "" : normalize(Objects.toString(URI.create(row.url()).getPath(),"")).replace('_',' ');
+        if (GENERAL_ENTRY.matcher(normalize(row.title())+" "+path).find())
+            return reject("一般詞條或消歧義頁面");
+        boolean seriesMarker = SERIES_MARKERS.stream().anyMatch(m -> text.contains(m) || path.contains(m));
         if(host!=null && isHost(host,ENCYCLOPEDIA_HOSTS)
-                && SERIES_MARKERS.stream().noneMatch(m -> text.contains(m) || row.url().toLowerCase(Locale.ROOT).contains(m)))
+                && !seriesMarker)
             return reject("百科一般詞條，沒有影集標示");
         Set<Integer> years=premiereYears(text,matched);
         OptionalInt expectedYear=extraYears.containsKey(id) ? OptionalInt.of(extraYears.get(id)) : catalog.year(id);
@@ -196,6 +207,12 @@ public final class ResultVerifier {
             return years.contains(expectedYear.getAsInt()) ? new Decision(Verdict.PASS,"首播年份相符",id)
                 : reject("首播年份不符（網頁 "+years+"，預期 "+expectedYear.getAsInt()+"）");
         }
+        // A single Latin word often matches unrelated pages. Keep verified local records intact.
+        String source = Objects.toString(row.source(),"");
+        boolean web = source.startsWith("TAVILY") || source.startsWith("BRAVE");
+        if (web && matched.stream().allMatch(n -> n.matches("\\p{IsLatin}+"))
+                && years.isEmpty() && !seriesMarker && !EPISODE.matcher(text).find() && !WORK_PATH.matcher(path).find())
+            return pending("單字劇名缺少影集證據",host);
         boolean shared=matched.stream().anyMatch(n -> { var owners=new HashSet<>(catalog.ids(n)); owners.addAll(extraOwners.getOrDefault(n,Set.of())); return owners.size()>1 || (!owners.isEmpty() && !owners.contains(id)); });
         if(shared) return pending(years.isEmpty() ? "同名作品，網頁沒有首播年份或 TV ID 可區別"
             : "同名作品，缺少可比對的首播年份",host);

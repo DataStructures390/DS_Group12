@@ -77,7 +77,8 @@ public final class FallbackIntegration {
 
     public SearchResponse search(String query,int limit,ResultCategory category,Long personId) {
         String normalized=processor.normalize(query);
-        if(normalized.isBlank()) return new SearchResponse(query,"EMPTY_QUERY","請輸入影集名稱。",List.of());
+        if (Objects.toString(query,"").replaceAll("[0-9]\\x{FE0F}?\\x{20E3}", "").codePoints().noneMatch(Character::isLetterOrDigit))
+            return new SearchResponse(query,"EMPTY_QUERY","請輸入劇名、角色或演員名。",List.of());
         if(query.length()>300 || normalized.length()>300) return new SearchResponse(query,"QUERY_TOO_LONG","請使用 300 字以內的查詢。",List.of());
         if(personId!=null && personId<=0) return new SearchResponse(query,"INVALID_PERSON_ID","演員 ID 必須是正整數。",List.of());
         var selection = personId == null ? characterHints.resolve(query, catalog, animationHints)
