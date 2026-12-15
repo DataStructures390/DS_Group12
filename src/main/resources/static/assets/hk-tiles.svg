@@ -1,21 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
-  <defs>
-    <linearGradient id="glaze" x2="1" y2="1"><stop stop-color="#fffef5"/><stop offset=".6" stop-color="#f4f5e9"/><stop offset="1" stop-color="#e5ebdb"/></linearGradient>
-    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
-    <path id="petal" d="M80 80C45 64 43 34 80 14c37 20 35 50 0 66Z"/>
-    <path id="corner" d="M5 5h32C30 24 24 30 5 37Z"/>
-  </defs>
-  <rect width="160" height="160" fill="#9aaf9c"/>
-  <rect x="3" y="3" width="154" height="154" rx="1" fill="url(#glaze)" stroke="#d7e0cc"/>
-  <rect x="8" y="8" width="144" height="144" fill="none" stroke="#749780" stroke-width="1"/>
-  <g fill="#4f7d66" stroke="#365e4a" stroke-width=".7">
-    <use href="#petal"/><use href="#petal" transform="rotate(90 80 80)"/><use href="#petal" transform="rotate(180 80 80)"/><use href="#petal" transform="rotate(270 80 80)"/>
-    <use href="#corner"/><use href="#corner" transform="rotate(90 80 80)"/><use href="#corner" transform="rotate(180 80 80)"/><use href="#corner" transform="rotate(270 80 80)"/>
-  </g>
-  <g fill="none" stroke="#cadbba" stroke-width="1.3"><path d="M80 70V27M90 80h43M80 90v43M70 80H27"/></g>
-  <path d="m80 67 13 13-13 13-13-13Z" fill="#f8f8e8" stroke="#365e4a" stroke-width="1.2"/>
-  <circle cx="80" cy="80" r="4" fill="#5d876b"/>
-  <path d="M5 155V5h150" fill="none" stroke="#ffffff" stroke-width="2" opacity=".7"/>
-  <path d="M6 155h149V6" fill="none" stroke="#a8bca4" stroke-width="1.5"/>
-  <rect x="4" y="4" width="152" height="152" filter="url(#grain)" opacity=".045"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="56" viewBox="0 0 112 56">
+  <defs><linearGradient id="glaze" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".22"/><stop offset=".3" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#526d58" stop-opacity=".025"/></linearGradient></defs>
+  <rect x="1" y="1" width="110" height="54" rx="1" fill="url(#glaze)" stroke="#829488" stroke-opacity=".26"/>
+  <path d="M2 54V2h108" fill="none" stroke="#fffef2" stroke-opacity=".55"/>
+  <path d="M2 55h109V2" fill="none" stroke="#7c9181" stroke-opacity=".12"/>
 </svg>
