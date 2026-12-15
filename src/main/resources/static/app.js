@@ -75,8 +75,50 @@ function characterHintsSection(hints) {
   return section;
 }
 
+// The API also serves diagnostic clients. Keep its technical notices out of the headline.
+const snapshotNotice = '（重用尚未到期的搜尋快照，未發出新的網頁請求。）';
+function searchSummary(data) {
+  const message = (data.message || '').replace(snapshotNotice, '').trim();
+  const cached = data.diagnostics?.snapshotHit || data.message?.includes(snapshotNotice);
+  const aiFailed = /GEMINI_API_KEY|AI (服務|金鑰|呼叫次數|請求|補救未啟用)/.test(message)
+    || (data.status === 'TIMEOUT' && data.diagnostics?.aiRequests > 0);
+  const unavailable = aiFailed || data.aiNotice?.includes('略過 AI 補救');
+  const count = data.results.length;
+  const names = [...new Set([
+    ...(data.aiCandidates || []).map(candidate => candidate.candidate),
+    ...(data.characterHints || []).map(hint => hint.work)
+  ].filter(name => typeof name === 'string' && name.trim()))];
+  const empty = !count && (NO_MATCH_STATUSES.has(data.status) || data.status === 'AI_CANDIDATES'
+    || data.outOfScope?.length || aiFailed);
+  let headline = message;
+  if (empty) {
+    headline = '0 筆結果，這個查詢跟真人影集無關（或找不到符合的真人影集）。';
+    // The suffix after the old extension prompt may contain a provider warning.
+    if (data.outOfScope?.length && !aiFailed) {
+      const warning = message.replace('這個查詢跟真人影集無關（或找不到符合的真人影集），但你可能想找：', '')
+        .replace(/（HTTP \d{3}）/g, '').trim();
+      if (warning) headline += ' ' + warning;
+    }
+    if (names.length) headline += '你可能想找：' + names.map(name => '《' + name + '》').join('、');
+  } else if (count) {
+    headline = count + ' 筆結果。' + (aiFailed ? '' : message);
+  }
+  // Q10: offer examples only for an ordinary no-match with no extension links.
+  if (!count && !data.outOfScope?.length && NO_MATCH_STATUSES.has(data.status)) {
+    headline += collectionExamples.length
+      ? ` 可試試 ${collectionExamples.map(q => '「' + q + '」').join('、')}，或切換分類。`
+      : ' 請檢查關鍵字或切換分類。';
+  }
+  return { headline, cached, unavailable, state: count ? 'ok' : empty ? 'empty' : 'notice' };
+}
+
 function renderResults(data) {
   results.replaceChildren();
+  const summary = searchSummary(data);
+  setStatus(summary.headline, summary.state);
+  if (summary.unavailable) {
+    results.append(element('p', 'AI 建議暫時無法使用，可稍後再試。', 'ai-unavailable'));
+  }
   if (data.characterHints?.length) results.append(characterHintsSection(data.characterHints));
   const related = relatedKeywordsSection(data.relatedKeywords);
   if (related) results.append(related);
@@ -92,9 +134,14 @@ function renderResults(data) {
     results.append(toggle);
   }
   data.results.forEach((item, index) => results.append(resultCard(item, index + 1)));
-  renderAiCandidates(data);
+  renderAiCandidates(data, summary.unavailable);
   renderOutOfScope(data);
-  renderFallback(data);
+  renderFallback(data, summary.cached);
+  if (summary.state === 'empty' && category) {
+    const reset = element('button', '查看全部分類');
+    reset.addEventListener('click', () => document.querySelector('[data-category=""]').click());
+    results.append(reset);
+  }
 }
 
 function engineOf(source) {
@@ -112,12 +159,12 @@ function rankComparison(r, rank) {
 }
 // AI fallback (A/live-foundation): AI-guessed series re-confirmed by web search, kept apart from
 // the formal results and always labelled as a guess. D may restyle this section later.
-function renderAiCandidates(data) {
+function renderAiCandidates(data, unavailable) {
   const candidates = data.aiCandidates || [];
-  if (!candidates.length && !data.aiNotice) return;
+  if (!candidates.length) return;
   const section = element('section', undefined, 'ai-candidates');
   section.setAttribute('aria-label', 'AI 推測的可能影集');
-  if (data.aiNotice) section.append(element('p', data.aiNotice, 'meta'));
+  if (data.aiNotice && !unavailable) section.append(element('p', data.aiNotice, 'meta'));
   for (const candidate of candidates) {
     section.append(element('h2', candidate.label, 'ai-label'));
     if (candidate.participation) section.append(element('p', candidate.participation, 'meta'));
@@ -126,7 +173,7 @@ function renderAiCandidates(data) {
   results.append(section);
 }
 // Minimal integration only; D may redesign this entire presentation later.
-function renderFallback(data) {
+function renderFallback(data, cached) {
   const actor = data.actor;
   if (actor && actor.status !== 'NOT_AN_ACTOR') {
     const section = element('section', undefined, 'actor-section');
@@ -142,9 +189,10 @@ function renderFallback(data) {
       `${series.name} · ${series.role === 'MAIN' ? '主演' : series.role === 'GUEST' ? '客串' : '集數不明'} · TV ID ${series.tmdbTvId}`));
     results.append(section);
   }
-  if (data.trace?.length) {
+  if (cached || data.trace?.length) {
     const details = element('details'); details.append(element('summary', '搜尋與補救過程'));
-    for (const step of data.trace) details.append(element('p', `${step.stage}：${step.message}`));
+    if (cached) details.append(element('p', '已重用搜尋快照，未發出新的網頁請求。'));
+    for (const step of data.trace || []) details.append(element('p', `${step.stage}：${step.message}`));
     const d = data.diagnostics;
     if (d) details.append(element('p', `本次網頁請求 ${d.webRequests}、AI ${d.aiRequests}、TMDB ${d.tmdbRequests}、快取命中 ${d.cacheHits}`));
     results.append(details);
@@ -395,22 +443,6 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
     const data = await response.json();
     if (activeRequest !== request) return;
     renderResults(data);
-    // Only plain "nothing matched" statuses get example/category hints; rejected or
-    // ambiguous queries and an expired catalog are not fixed by switching category.
-    if (!data.results.length && !NO_MATCH_STATUSES.has(data.status)) {
-      setStatus(data.message, 'notice');
-      return;
-    }
-    setStatus(`${data.results.length} 筆結果。${data.message}`, data.results.length ? 'ok' : 'empty');
-    if (!data.results.length && category) {
-      const reset = element('button', '查看全部分類');
-      reset.addEventListener('click', () => document.querySelector('[data-category=""]').click());
-      results.append(reset);
-    }
-    // Spec Q10: suggestions only when neither formal results nor out-of-scope links exist.
-    if (!data.results.length && !data.outOfScope?.length) status.textContent += collectionExamples.length
-      ? ` 可試試 ${collectionExamples.map(q => '「' + q + '」').join('、')}，或切換分類。`
-      : ' 請檢查關鍵字或切換分類。';
   } catch (error) {
     if (activeRequest === request && error.name !== 'AbortError') {
       setStatus(error.message.startsWith('HTTP ')
@@ -516,7 +548,7 @@ async function loadCollection() {
     const response = await fetch('/api/collection');
     if (!response.ok) throw new Error('Collection unavailable');
     const data = await response.json();
-    collectionExamples = data.examples;
+    collectionExamples = data.examples || [];
     banner.textContent = data.message;
     examples.replaceChildren();
     if (data.examples.length) examples.append(document.createTextNode('試試：'));

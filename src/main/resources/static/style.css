@@ -316,3 +316,11 @@ footer p { margin: 6px 0; }
   #results .compact-result summary { min-height: 44px; padding: 12px 0; }
   .character-option { align-items: flex-start; flex-direction: column; gap: 3px; }
 }
+
+#results > .ai-unavailable {
+  margin: -10px 0 16px;
+  color: #555;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
