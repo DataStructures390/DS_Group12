@@ -101,14 +101,6 @@ input::placeholder { color: #6e7566; font-size: 13px; }
 .categories button[aria-pressed="true"] { background: var(--rust); border-right-color: transparent; color: #fff9eb; border-radius: 3px; }
 .categories button:hover:not([aria-pressed="true"]) { background: #e9e1d0; }
 body:not(.has-searched) .search-content { display: none; }
-.has-searched .search-area { width: min(460px,100%); margin: 0 auto 30px; }
-.has-searched .vhs-deck, .has-searched .tv-feet, .has-searched .shelf-shadow { display: none; }
-/* Scale the whole result-page TV down while preserving its classic screen shape. */
-.has-searched .crt-screen { aspect-ratio: 4 / 3; min-height: 0; }
-.has-searched .screen-content { padding: 9px 0; }
-.has-searched .screen-heading { font-size: 24px; margin-bottom: 14px; }
-.has-searched .volume-dial, .has-searched .dial-label { display: none; }
-.has-searched .channel-dial { margin-top: 20px; }
 .has-searched .search-content { max-width: 860px; }
 #status { color: var(--muted); font-size: 12px; margin: 23px 0; overflow-wrap: anywhere; }
 #status:focus { outline: none; }
@@ -222,7 +214,6 @@ footer p { margin: 6px 0; }
   .crt-screen { aspect-ratio: auto; min-height: 258px; }
   .screen-heading { font-size: 29px; }
 
-  .has-searched .entertainment-center { width: 100%; }
   footer { padding: 12px 22px; gap: 16px; }
   .collection-details { max-width: 75%; }
   .collection-details summary { margin-left: 0; }
@@ -269,8 +260,6 @@ footer p { margin: 6px 0; }
   .vhs-mark { font-size: 9px; left: 13px; }
   .categories { max-width: 100%; overscroll-behavior-x: contain; }
   .categories button { min-width: 82px; padding-inline: 10px; font-size: 12px; }
-  .has-searched .crt-screen { min-height: 195px; }
-  .has-searched .screen-heading { font-size: 24px; margin-bottom: 14px; }
   .result, #series-info { padding: 16px; }
   .result h2 { font-size: 18px; }
   .result > p:not(.meta) { font-size: 13px; }
