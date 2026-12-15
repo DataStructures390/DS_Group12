@@ -52,10 +52,51 @@ function sourceLabel(r) {
     default: return `其他來源（${r.source}）`;
   }
 }
-function render(items) {
-  results.replaceChildren();
-  items.forEach((item, index) => results.append(resultCard(item, index + 1)));
+const viewKey = 'dramaradar.resultView';
+let tickets = false;
+try { tickets = localStorage.getItem(viewKey) === 'ticket'; } catch { /* Storage may be blocked. */ }
+
+function characterHintsSection(hints) {
+  const section = element('section', undefined, 'character-hints');
+  section.append(element('strong', '你可能在找：'));
+  for (const hint of hints) {
+    const group = element('div', undefined, 'character-option');
+    const button = element('button', hint.work + ' · ' + hint.character, 'related-chip');
+    button.type = 'button';
+    button.disabled = !!hint.searched;
+    button.addEventListener('click', async () => {
+      input.value = hint.work;
+      await search();
+      status.focus();
+    });
+    group.append(button, element('small', hint.label + (hint.searched ? ' · 已顯示這部的結果' : '')));
+    section.append(group);
+  }
+  return section;
 }
+
+function renderResults(data) {
+  results.replaceChildren();
+  if (data.characterHints?.length) results.append(characterHintsSection(data.characterHints));
+  const related = relatedKeywordsSection(data.relatedKeywords);
+  if (related) results.append(related);
+  if (data.results.length || data.aiCandidates?.some(candidate => candidate.results.length)) {
+    const toggle = element('button', tickets ? '切換為簡潔樣式' : '切換為票券樣式', 'view-toggle');
+    toggle.type = 'button';
+    toggle.addEventListener('click', () => {
+      tickets = !tickets;
+      try { localStorage.setItem(viewKey, tickets ? 'ticket' : 'compact'); } catch { /* Session only. */ }
+      renderResults(data);
+      results.querySelector('.view-toggle').focus({ preventScroll: true });
+    });
+    results.append(toggle);
+  }
+  data.results.forEach((item, index) => results.append(resultCard(item, index + 1)));
+  renderAiCandidates(data);
+  renderOutOfScope(data);
+  renderFallback(data);
+}
+
 function engineOf(source) {
   if (source.startsWith('TAVILY')) return 'Tavily';
   if (source.startsWith('BRAVE')) return 'Brave';
@@ -166,20 +207,41 @@ function workCard(work) {
   }
   return box;
 }
-function outOfScopeCard(item) {
-  const card = element('article', undefined, 'result out-of-scope-item');
-  const work = workCard(item.work);
-  if (work) card.append(work);
-  card.append(element('p', `${item.notice} · ${sourceLabel(item)}`, 'meta'));
-  // Visually a result title; announced one level below the group heading.
+function shortSnippet(text) {
+  const clean = (text || '').replace(/[#*|\s]+/gu, ' ').trim();
+  const chars = Array.from(clean);
+  return chars.length > 160 ? chars.slice(0, 159).join('') + '…' : clean;
+}
+
+function resultHeading(r, href) {
   const heading = element('h2');
-  heading.setAttribute('aria-level', '4');
-  const href = FIXTURE_SOURCES.has(item.source) ? null : openableUrl(item.url);
-  const title = element(href ? 'a' : 'span', item.title);
+  const title = element(href ? 'a' : 'span', r.title);
   if (href) title.href = href;
   heading.append(title);
-  card.append(heading);
-  if (item.snippet) card.append(element('p', item.snippet));
+  return heading;
+}
+
+function compactCard(r, rank, group) {
+  const card = element('article', undefined, 'result compact-result');
+  const host = hostOf(r.url).replace(/^www\./, '') || sourceLabel(r);
+  const meta = element('p', [host, group || labels[r.category] || r.category].filter(Boolean).join(' · '), 'meta');
+  if (rank) {
+    meta.append(' · ' + (category ? '此分類' : '') + '重排後第 ' + rank + ' 名');
+    if (r.originalRank) meta.append(' · ' + engineOf(r.source) + ' 原始第 ' + r.originalRank + ' 名');
+  }
+  const href = group ? (FIXTURE_SOURCES.has(r.source) ? null : openableUrl(r.url)) : safeLink(r);
+  const heading = resultHeading(r, href);
+  if (group) heading.setAttribute('aria-level', '4');
+  card.append(meta, heading);
+  if (r.snippet) card.append(element('p', shortSnippet(r.snippet), 'short-snippet'));
+  return card;
+}
+
+function outOfScopeCard(item) {
+  const card = compactCard(item, null, mediaGroupOf(item).label);
+  card.classList.add('out-of-scope-item');
+  const work = workCard(item.work);
+  if (work) card.append(work);
   return card;
 }
 function renderOutOfScope(data) {
@@ -189,7 +251,7 @@ function renderOutOfScope(data) {
   section.setAttribute('aria-label', '延伸結果（不在收錄範圍）');
   // The service message already carries the spec's "你可能想找" prompt; keep the heading factual.
   section.append(element('h2', '延伸結果（不在收錄範圍、未經作品驗證）', 'out-of-scope-heading'));
-  section.append(element('p', '以下不是真人影集，不計入搜尋結果與排名，依類型分組，各組保留服務回傳的順序。', 'meta out-of-scope-note'));
+  section.append(element('p', '以下依類型分組，不計入正式排名。', 'meta out-of-scope-note'));
   const groups = new Map(MEDIA_GROUPS.map(g => [g, []]));
   for (const item of items) groups.get(mediaGroupOf(item)).push(item);
   for (const [group, members] of groups) {
@@ -204,49 +266,53 @@ function renderOutOfScope(data) {
   }
   results.append(section);
 }
+function scoreDetails(item) {
+  const r = item.result;
+  const demo = r.source === 'LOCAL_DEMO';
+  const details = element('details');
+  details.append(element('summary', `排名分數 ${item.score.toFixed(1)} / 100 · 查看依據`));
+  details.append(element('p', `關鍵字 K ${r.keywordRelevance.toFixed(1)} · 影集 M ${r.seriesRelevance.toFixed(1)} · 來源 S ${r.sourceRelevance.toFixed(1)} · 日期 F ${r.freshness.toFixed(1)}`));
+  if (demo || r.source === 'CURATED_LOCAL' || r.source === 'TMDB_CATALOG') details.append(element('p',
+    `K：查詢詞在索引欄位的覆蓋率；M：查詢詞在${demo ? '虛構劇名與示範別名' : '原名與有出處別名'}的覆蓋率。S/F 缺少可靠資料，以 0 分處理；不代表來源評價低。`));
+  if (r.source === 'BRAVE_FIXTURE' || r.source === 'BRAVE') details.append(element('p',
+    'K：查詢詞在標題與摘要的覆蓋率；M：查詢詞在標題的覆蓋率；S：依網域的初始來源權重（待校準）；F：依網頁日期，30 天內 100 分，3 年後 0 分。'));
+  const evidence = r.keywordEvidence;
+  if (evidence) details.append(element('p',
+    `K 的關鍵字次數：標題 ${evidence.titleMatches}、摘要 ${evidence.snippetMatches}、內文 ${evidence.bodyMatches}；加權總和 W = 5×標題 + 3×摘要 + 內文 = ${evidence.weightedTotal}。`));
+  if (r.originalRank) details.append(element('p', `原始名次來自 ${engineOf(r.source)} 對「${r.originalQuery}」的搜尋；不同來源查詢的名次不能直接互相比較，去重後也可能缺號。`));
+  return details;
+}
+
 function resultCard(item, rank) {
-  {
-    const r = item.result;
-    const card = element('article', undefined, 'result ticket-result');
-    const body = element('div', undefined, 'ticket-main');
-    const ornament = element('div', undefined, 'ticket-letterhead');
-    ornament.setAttribute('aria-hidden', 'true');
-    ornament.append(element('span', '✦', 'ticket-rosette'), element('span', '追劇雷達 · 好戲選映'), element('span', 'DRAMA RADAR · 12', 'ticket-edition'));
-    body.append(ornament);
-    const demo = r.source === 'LOCAL_DEMO';
-    body.append(element('p', `${sourceLabel(r)} · ${labels[r.category] || r.category}`, 'meta'));
-    if (rank) body.append(rankComparison(r, rank));
-    const heading = element('h2');
-    const href = safeLink(r);
-    const title = element(href ? 'a' : 'span', r.title);
-    if (href) title.href = href;
-    heading.append(title);
-    body.append(heading, element('p', r.snippet));
-    const details = element('details');
-    details.append(element('summary', `排名分數 ${item.score.toFixed(1)} / 100 · 查看依據`));
-    details.append(element('p', `關鍵字 K ${r.keywordRelevance.toFixed(1)} · 影集 M ${r.seriesRelevance.toFixed(1)} · 來源 S ${r.sourceRelevance.toFixed(1)} · 日期 F ${r.freshness.toFixed(1)}`));
-    if (demo || r.source === 'CURATED_LOCAL' || r.source === 'TMDB_CATALOG') details.append(element('p',
-      `K：查詢詞在索引欄位的覆蓋率；M：查詢詞在${demo ? '虛構劇名與示範別名' : '原名與有出處別名'}的覆蓋率。S/F 缺少可靠資料，以 0 分處理；不代表來源評價低。`));
-    if (r.source === 'BRAVE_FIXTURE' || r.source === 'BRAVE') details.append(element('p',
-      'K：查詢詞在標題與摘要的覆蓋率；M：查詢詞在標題的覆蓋率；S：依網域的初始來源權重（待校準）；F：依網頁日期，30 天內 100 分，3 年後 0 分。'));
-    const evidence = r.keywordEvidence;
-    if (evidence) details.append(element('p',
-      `K 的關鍵字次數：標題 ${evidence.titleMatches}、摘要 ${evidence.snippetMatches}、內文 ${evidence.bodyMatches}；加權總和 W = 5×標題 + 3×摘要 + 內文 = ${evidence.weightedTotal}。`));
-    if (r.originalRank) details.append(element('p', `原始名次來自 ${engineOf(r.source)} 對「${r.originalQuery}」的搜尋；不同來源查詢的名次不能直接互相比較，去重後也可能缺號。`));
-    body.append(details);
-    const imprint = element('div', undefined, 'ticket-imprint');
-    imprint.setAttribute('aria-hidden', 'true');
-    imprint.append(element('span', 'DRAMARADAR · 影集收藏'), element('span', rank ? `NO. 12 — ${String(rank).padStart(3, '0')}` : 'AI · 可能是'));
-    body.append(imprint);
-    const stub = element('div', undefined, 'ticket-stub');
-    stub.setAttribute('aria-hidden', 'true');
-    stub.append(element('span', '✦', 'ticket-stub-flower'), element('span', '影集票根', 'ticket-stub-label'),
-      element('span', rank ? String(rank).padStart(2, '0') : 'TV', 'ticket-number'),
-      element('span', 'DRAMARADAR', 'ticket-stub-brand'),
-      element('span', undefined, 'ticket-barcode'));
-    card.append(body, stub);
-    return card;
-  }
+  if (tickets) return ticketCard(item, rank);
+  const card = compactCard(item.result, rank);
+  card.append(scoreDetails(item));
+  return card;
+}
+
+function ticketCard(item, rank) {
+  const r = item.result;
+  const card = element('article', undefined, 'result ticket-result');
+  const body = element('div', undefined, 'ticket-main');
+  const ornament = element('div', undefined, 'ticket-letterhead');
+  ornament.setAttribute('aria-hidden', 'true');
+  ornament.append(element('span', '✦', 'ticket-rosette'), element('span', '追劇雷達 · 好戲選映'), element('span', 'DRAMA RADAR · 12', 'ticket-edition'));
+  body.append(ornament);
+  body.append(element('p', `${sourceLabel(r)} · ${labels[r.category] || r.category}`, 'meta'));
+  if (rank) body.append(rankComparison(r, rank));
+  body.append(resultHeading(r, safeLink(r)), element('p', r.snippet), scoreDetails(item));
+  const imprint = element('div', undefined, 'ticket-imprint');
+  imprint.setAttribute('aria-hidden', 'true');
+  imprint.append(element('span', 'DRAMARADAR · 影集收藏'), element('span', rank ? `NO. 12 — ${String(rank).padStart(3, '0')}` : 'AI · 可能是'));
+  body.append(imprint);
+  const stub = element('div', undefined, 'ticket-stub');
+  stub.setAttribute('aria-hidden', 'true');
+  stub.append(element('span', '✦', 'ticket-stub-flower'), element('span', '影集票根', 'ticket-stub-label'),
+    element('span', rank ? String(rank).padStart(2, '0') : 'TV', 'ticket-number'),
+    element('span', 'DRAMARADAR', 'ticket-stub-brand'),
+    element('span', undefined, 'ticket-barcode'));
+  card.append(body, stub);
+  return card;
 }
 function hostOf(url) {
   try { return new URL(url).hostname; } catch { return ''; }
@@ -328,12 +394,7 @@ async function search(query = input.value.trim(), refreshMetadata = true) {
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
     if (activeRequest !== request) return;
-    render(data.results);
-    const related = relatedKeywordsSection(data.relatedKeywords);
-    if (related) results.prepend(related);
-    renderAiCandidates(data);
-    renderOutOfScope(data);
-    renderFallback(data);
+    renderResults(data);
     // Only plain "nothing matched" statuses get example/category hints; rejected or
     // ambiguous queries and an expired catalog are not fixed by switching category.
     if (!data.results.length && !NO_MATCH_STATUSES.has(data.status)) {
