@@ -299,3 +299,15 @@ body:not(.has-searched) .shelf-shadow { display: none; }
   .hk-street { left: 8px; width: 115px; padding: 7px 8px; }
   .hk-street > span { font-size: 19px; }
 }
+
+#results > button.view-toggle { color: #285b48; background: #faf2dc; border-radius: 22px; box-shadow: none; }
+#results > .view-toggle:hover, .character-option button:disabled { color: #fff8da; background: #285b48; }
+.character-option small, #results .compact-result > .meta { color: #475f50; }
+/* Override alternating card colors without affecting ticket stock. */
+#results .result.compact-result:nth-of-type(n) {
+  background: #faf7eecf;
+  padding-inline: 14px;
+  border-bottom-color: #a8b69a;
+  box-shadow: none;
+}
+#results > .view-toggle { margin-bottom: 8px; }
