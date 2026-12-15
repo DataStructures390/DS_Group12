@@ -6,6 +6,7 @@ const labels = { COMMUNITY_DISCUSSION: '網友討論', SERIES_INFORMATION: '影�
 const NO_MATCH_STATUSES = new Set(['NO_RESULTS', 'NO_LIVE_SEARCH']);
 let category = '';
 let activeRequest;
+let collectionExamples = [];
 let submittedQuery = '';
 let selectedPersonId;
 // One status line, four visibly different states: loading, error, empty (no results), notice/ok.
@@ -92,9 +93,21 @@ function searchSummary(data) {
   let headline = message;
   if (empty) {
     headline = '0 筆結果，這個查詢跟真人影集無關（或找不到符合的真人影集）。';
+    // The suffix after the old extension prompt may contain a provider warning.
+    if (data.outOfScope?.length && !aiFailed) {
+      const warning = message.replace('這個查詢跟真人影集無關（或找不到符合的真人影集），但你可能想找：', '')
+        .replace(/（HTTP \d{3}）/g, '').trim();
+      if (warning) headline += ' ' + warning;
+    }
     if (names.length) headline += '你可能想找：' + names.map(name => '《' + name + '》').join('、');
   } else if (count) {
     headline = count + ' 筆結果。' + (aiFailed ? '' : message);
+  }
+  // Q10: offer examples only for an ordinary no-match with no extension links.
+  if (!count && !data.outOfScope?.length && NO_MATCH_STATUSES.has(data.status)) {
+    headline += collectionExamples.length
+      ? ` 可試試 ${collectionExamples.map(q => '「' + q + '」').join('、')}，或切換分類。`
+      : ' 請檢查關鍵字或切換分類。';
   }
   return { headline, cached, unavailable, state: count ? 'ok' : empty ? 'empty' : 'notice' };
 }
@@ -535,6 +548,7 @@ async function loadCollection() {
     const response = await fetch('/api/collection');
     if (!response.ok) throw new Error('Collection unavailable');
     const data = await response.json();
+    collectionExamples = data.examples || [];
     banner.textContent = data.message;
     examples.replaceChildren();
     if (data.examples.length) examples.append(document.createTextNode('試試：'));
