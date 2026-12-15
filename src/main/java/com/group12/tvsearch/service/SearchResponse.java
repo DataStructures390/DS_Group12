@@ -16,7 +16,15 @@ public record SearchResponse(
         com.group12.tvsearch.model.SearchDiagnostics diagnostics,
         List<com.group12.tvsearch.model.SeriesCandidate> seriesCandidates,
         List<com.group12.tvsearch.model.RelatedKeyword> relatedKeywords,
-        List<com.group12.tvsearch.model.OutOfScopeResult> outOfScope) {
+        List<com.group12.tvsearch.model.OutOfScopeResult> outOfScope,
+        List<com.group12.tvsearch.model.CharacterHint> characterHints) {
+    public SearchResponse(String query,String status,String message,List<ScoredSearchResult> results,
+            List<AiCandidateResult> aiCandidates,String aiNotice,List<com.group12.tvsearch.fallback.FallbackTypes.Trace> trace,
+            com.group12.tvsearch.model.ActorSearchResult actor,com.group12.tvsearch.model.SearchDiagnostics diagnostics,
+            List<com.group12.tvsearch.model.SeriesCandidate> seriesCandidates,List<com.group12.tvsearch.model.RelatedKeyword> relatedKeywords,
+            List<com.group12.tvsearch.model.OutOfScopeResult> outOfScope) {
+        this(query,status,message,results,aiCandidates,aiNotice,trace,actor,diagnostics,seriesCandidates,relatedKeywords,outOfScope,List.of());
+    }
     public SearchResponse(String query,String status,String message,List<ScoredSearchResult> results,
             List<AiCandidateResult> aiCandidates,String aiNotice,List<com.group12.tvsearch.fallback.FallbackTypes.Trace> trace,
             com.group12.tvsearch.model.ActorSearchResult actor,com.group12.tvsearch.model.SearchDiagnostics diagnostics,
@@ -45,6 +53,7 @@ public record SearchResponse(
         trace = List.copyOf(trace);
         seriesCandidates=List.copyOf(seriesCandidates);
         relatedKeywords=List.copyOf(relatedKeywords);
+        characterHints=characterHints==null?List.of():List.copyOf(characterHints);
         outOfScope=outOfScope==null?List.of():List.copyOf(outOfScope);
     }
 
