@@ -87,8 +87,8 @@
 
 - 要寫：45 題題庫的八種類型與判斷依據；EvalRunner 收集方式；人工標註規則；Precision@5、命中率、無結果率、平均延遲；Tavily 與 Brave 比較；延伸結果不計分。
 - 素材：`evaluation/queries.md`、`evaluation/EVAL_RUNNER.md`、`docs/EVALUATION_NOTES.md`、`docs/fallback/evaluation-subset.md`。
-- 數字：**待** 12/14 A 用真實服務跑完、D 人工標註後寫入 `evaluation/results.md`，報告只引用該檔。
-- 撰寫：D　狀態：方法可先寫，數字待評估。
+- 數字：12/12 A 用真實服務跑完 45 題，D 12/15 人工標註完成，摘要在 `evaluation/results.md`，報告只引用該檔。
+- 撰寫：D　狀態：已寫。Tavily 與 Brave 比較沒有做（9.4 節）。
 
 ## 10. 外部服務、成本與合規
 
