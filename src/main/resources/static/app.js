@@ -207,16 +207,21 @@ function renderOutOfScope(data) {
 function resultCard(item, rank) {
   {
     const r = item.result;
-    const card = element('article', undefined, 'result');
+    const card = element('article', undefined, 'result ticket-result');
+    const body = element('div', undefined, 'ticket-main');
+    const ornament = element('div', undefined, 'ticket-letterhead');
+    ornament.setAttribute('aria-hidden', 'true');
+    ornament.append(element('span', '✦', 'ticket-rosette'), element('span', '追劇雷達 · 好戲選映'), element('span', 'DRAMA RADAR · 12', 'ticket-edition'));
+    body.append(ornament);
     const demo = r.source === 'LOCAL_DEMO';
-    card.append(element('p', `${sourceLabel(r)} · ${labels[r.category] || r.category}`, 'meta'));
-    if (rank) card.append(rankComparison(r, rank));
+    body.append(element('p', `${sourceLabel(r)} · ${labels[r.category] || r.category}`, 'meta'));
+    if (rank) body.append(rankComparison(r, rank));
     const heading = element('h2');
     const href = safeLink(r);
     const title = element(href ? 'a' : 'span', r.title);
     if (href) title.href = href;
     heading.append(title);
-    card.append(heading, element('p', r.snippet));
+    body.append(heading, element('p', r.snippet));
     const details = element('details');
     details.append(element('summary', `排名分數 ${item.score.toFixed(1)} / 100 · 查看依據`));
     details.append(element('p', `關鍵字 K ${r.keywordRelevance.toFixed(1)} · 影集 M ${r.seriesRelevance.toFixed(1)} · 來源 S ${r.sourceRelevance.toFixed(1)} · 日期 F ${r.freshness.toFixed(1)}`));
@@ -228,7 +233,18 @@ function resultCard(item, rank) {
     if (evidence) details.append(element('p',
       `K 的關鍵字次數：標題 ${evidence.titleMatches}、摘要 ${evidence.snippetMatches}、內文 ${evidence.bodyMatches}；加權總和 W = 5×標題 + 3×摘要 + 內文 = ${evidence.weightedTotal}。`));
     if (r.originalRank) details.append(element('p', `原始名次來自 ${engineOf(r.source)} 對「${r.originalQuery}」的搜尋；不同來源查詢的名次不能直接互相比較，去重後也可能缺號。`));
-    card.append(details);
+    body.append(details);
+    const imprint = element('div', undefined, 'ticket-imprint');
+    imprint.setAttribute('aria-hidden', 'true');
+    imprint.append(element('span', 'DRAMARADAR · 影集收藏'), element('span', rank ? `NO. 12 — ${String(rank).padStart(3, '0')}` : 'AI · 可能是'));
+    body.append(imprint);
+    const stub = element('div', undefined, 'ticket-stub');
+    stub.setAttribute('aria-hidden', 'true');
+    stub.append(element('span', '✦', 'ticket-stub-flower'), element('span', '影集票根', 'ticket-stub-label'),
+      element('span', rank ? String(rank).padStart(2, '0') : 'TV', 'ticket-number'),
+      element('span', 'DRAMARADAR', 'ticket-stub-brand'),
+      element('span', undefined, 'ticket-barcode'));
+    card.append(body, stub);
     return card;
   }
 }
