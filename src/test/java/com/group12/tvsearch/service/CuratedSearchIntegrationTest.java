@@ -52,11 +52,16 @@ class CuratedSearchIntegrationTest {
     void fifteenEvidencedTitleQueriesReachTheSameCanonicalSeries(String query, long id) throws Exception {
         var response = service.search(query, 10);
         assertEquals("CURATED_LOCAL_RESULTS", response.status());
-        assertEquals(5, response.results().size());
+        assertEquals(4, response.results().size());
         var repo = new SqliteMetadataRepository(database);
         assertEquals(id, repo.findVerifiedAliasCandidates(query).get(0).id());
         var expectedUrls = repo.findDocuments().stream().filter(d -> d.seriesId() == id).map(d -> d.url()).collect(java.util.stream.Collectors.toSet());
-        assertEquals(expectedUrls, response.results().stream().map(r -> r.result().url()).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(5, expectedUrls.size());
+        var displayed = response.results().stream().map(r -> r.result().url()).toList();
+        assertTrue(expectedUrls.containsAll(displayed));
+        assertEquals(1, displayed.stream().filter(url -> url.startsWith("https://zh.wikipedia.org/")).count());
+        assertEquals(java.util.Set.of("zh.wikipedia.org","en.wikipedia.org","ko.wikipedia.org","ja.wikipedia.org"),
+            displayed.stream().map(url -> java.net.URI.create(url).getHost()).collect(java.util.stream.Collectors.toSet()));
         assertTrue(response.results().stream().allMatch(r -> r.result().source().equals("CURATED_LOCAL")));
         assertEquals(75, response.results().get(0).score(), .001);
         mvc.perform(get("/api/search").param("q", query)).andExpect(status().isOk())
