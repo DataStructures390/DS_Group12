@@ -41,6 +41,27 @@ class CharacterHintsTest {
         assertTrue(selected.hints().stream().noneMatch(CharacterHint::searched));
     }
 
+    @Test void bossyCeoTermsOfferTheSameThreeWorksWithoutAiOrAnArbitrarySelection() throws Exception {
+        var titles = List.of("命中注定我愛你", "社內相親", "金秘書為何那樣");
+        var catalog = new ResultVerifier.Catalog();
+        for (int i = 0; i < titles.size(); i++) catalog.add(900001L + i, titles.get(i));
+        var hints = new CharacterHints();
+        var service = integration((q, n) -> List.of());
+        for (String query : List.of("霸道總裁", "霸總")) {
+            var selection = hints.resolve(query, catalog, false);
+            assertEquals(query, selection.query());
+            assertEquals(titles, selection.hints().stream().map(CharacterHint::work).toList());
+            assertTrue(selection.hints().stream().allMatch(h ->
+                h.mediaType() == CharacterHint.MediaType.LIVE_ACTION && !h.searched()));
+            var response = service.search(query, 10, null, null);
+            assertEquals(selection.hints(), response.characterHints());
+            assertEquals(0, response.diagnostics().aiRequests());
+            assertTrue(response.aiCandidates().isEmpty());
+            assertTrue(response.results().isEmpty());
+        }
+        assertTrue(hints.resolve("霸總心得", catalog, true).hints().isEmpty());
+    }
+
     @Test void animationNeverRewritesAndMayBeHidden() throws Exception {
         var hints = new CharacterHints();
         var catalog = new ResultVerifier.Catalog();
