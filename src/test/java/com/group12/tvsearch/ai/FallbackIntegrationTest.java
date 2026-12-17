@@ -136,4 +136,76 @@ class FallbackIntegrationTest {
         var response=integration((q,n) -> pages("Breaking Bad"),denied,new NoOpAiSuggester()).search("Breaking Bad",10,null,null);
         assertFalse(response.results().isEmpty()); assertEquals(0,response.diagnostics().aiRequests());
     }
+
+    @Test void threeExcludedPagesStillTriggerOneAiCallAndRequireFreshVerification() throws Exception {
+        var aiCalls = new AtomicInteger();
+        var queries = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var service = integration((q,n) -> {
+            queries.add(q);
+            return q.equals("breaking bad") ? pages("Breaking Bad") : pages("霸道總裁 [電影]");
+        },new FixturePersonCreditsSource(),q -> {
+            aiCalls.incrementAndGet();
+            return new AiSuggestionOutcome(List.of("Breaking Bad"),null,true);
+        });
+
+        var first = service.search("霸道總裁",10,null,null);
+        assertTrue(first.results().isEmpty());
+        assertEquals(3,first.outOfScope().size());
+        assertTrue(first.outOfScope().stream().allMatch(row -> row.reason().equals("電影")));
+        assertEquals(1,aiCalls.get());
+        assertEquals(1,first.diagnostics().aiRequests());
+        assertTrue(queries.contains("breaking bad"));
+        assertEquals(1,first.aiCandidates().size());
+        assertEquals(3,first.aiCandidates().get(0).results().size());
+
+        var warm = service.search("霸道總裁",10,null,null);
+        assertTrue(warm.diagnostics().snapshotHit());
+        assertEquals(0,warm.diagnostics().aiRequests());
+        assertEquals(1,aiCalls.get());
+        assertEquals(first.aiCandidates(),warm.aiCandidates());
+    }
+
+    @Test void threeVerifiedPagesStopAfterFirstLookupForKnownWorksAndActorHints() throws Exception {
+        var titles = Map.of("Breaking Bad","Breaking Bad","绝命毒师","Breaking Bad",
+            "魷魚遊戲","Squid Game","Bryan Cranston","Breaking Bad");
+        for (var sample : titles.entrySet()) {
+            var aiCalls = new AtomicInteger();
+            var webCalls = new AtomicInteger();
+            var service = integration((q,n) -> {
+                webCalls.incrementAndGet();
+                return pages(sample.getValue());
+            },new FixturePersonCreditsSource(),q -> {
+                aiCalls.incrementAndGet();
+                return new AiSuggestionOutcome(List.of(),null,true);
+            });
+            var response = service.search(sample.getKey(),10,null,null);
+            assertEquals(3,response.results().size(),sample.getKey());
+            assertEquals(1,webCalls.get(),sample.getKey());
+            assertEquals(0,aiCalls.get(),sample.getKey());
+        }
+    }
+
+    @Test void recognizedJapaneseTitleDoesNotTriggerAiEvenWhenAllPagesAreExcluded() throws Exception {
+        String title = "アンナチュラル";
+        var tmdb = new TmdbClient() {
+            public Optional<Series> resolveSeries(String q) { return Optional.empty(); }
+            public Candidates seriesCandidates(String q) {
+                return new Candidates(List.of(new SeriesCandidate(990001,title,title,"JP","2018-01-01")),true);
+            }
+            public Optional<Series> resolveSeriesById(long id) {
+                return Optional.of(new Series(id,title,"JP","tmdb:tv:"+id));
+            }
+        };
+        var people = new FixturePersonCreditsSource();
+        var aiCalls = new AtomicInteger();
+        var service = new FallbackIntegration((q,n) -> pages(title+" [電影]"),tmdb,people,
+            new ActorRecognizer(people,q -> false),new ActorSeriesFinder(people),
+            q -> { aiCalls.incrementAndGet(); return new AiSuggestionOutcome(List.of(),null,true); },
+            q -> List.of(),Optional.empty(),Optional.empty(),null,"unused",300,256,1,2,6,3,45,5,10,60);
+        var response = service.search(title,10,null,null);
+        assertTrue(response.results().isEmpty());
+        assertFalse(response.outOfScope().isEmpty());
+        assertEquals(0,aiCalls.get());
+        assertTrue(response.trace().stream().anyMatch(t -> t.message().contains("未呼叫 AI")));
+    }
 }

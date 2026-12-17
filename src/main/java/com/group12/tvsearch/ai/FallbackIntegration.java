@@ -211,7 +211,8 @@ public final class FallbackIntegration {
         var traces=new ArrayList<>(outcome.trace().stream().map(t -> t.stage()==Stage.AI_SUGGEST && ai instanceof FixtureAiSuggester
                 && t.message().startsWith("已請 AI 建議一次")
             ? new Trace(t.stage(),t.query(),t.verifiedResults(),"[假資料] 離線 AI 候選，仍須搜尋驗證；未呼叫真實 AI 服務。")
-            : t.stage()==Stage.AI_SUGGEST && aiCalls.get()==0 && !(ai instanceof FixtureAiSuggester)
+            : t.stage()==Stage.AI_SUGGEST && t.message().startsWith("已請 AI 建議一次")
+                && aiCalls.get()==0 && !(ai instanceof FixtureAiSuggester)
             ? new Trace(t.stage(),t.query(),t.verifiedResults(),"未送出 AI 請求（未啟用、無金鑰或額度不足）。") : t).toList());
         // C's verification port is boolean, so pending (same title, no distinguishing evidence) is reported here.
         var pendingReasons=verifier.pendingReasons();
