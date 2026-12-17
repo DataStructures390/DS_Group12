@@ -10,6 +10,14 @@ public final class AiFallbackAdapter implements AiFallbackService {
     public AiFallbackAdapter(AiSuggester ai, IntConsumer requested, Consumer<String> problem) {
         this.ai=ai; this.requested=requested; this.problem=problem;
     }
+    /** The opt-in AI stage is best effort. Keep the safe provider notice without failing formal search. */
+    List<String> optionalSuggestions(String q) {
+        try {
+            return suggestQueries(q);
+        } catch (RuntimeException failed) {
+            return List.of();
+        }
+    }
     public List<String> suggestQueries(String q) {
         if (!ai.enabled()) return List.of();
         var outcome=ai.suggest(q);

@@ -33,6 +33,11 @@ public final class FallbackIntegration {
     private final QueryProcessor processor=new QueryProcessor();
 
     private final CharacterHints characterHints = new CharacterHints();
+    private boolean aiAlways;
+
+    @Value("${search.fallback.ai-always:false}")
+    void setAiAlways(boolean enabled) { aiAlways = enabled; }
+
     private boolean broadenScope = true;
     private boolean animationHints = true;
 
@@ -132,11 +137,16 @@ public final class FallbackIntegration {
         var initial=local(query);
         if(initial.status().equals("CATALOG_EXPIRED")) return initial;
         Set<Long> localKnown=catalog.ids(query);
+        var adapter = new AiFallbackAdapter(ai,aiCalls::addAndGet,problem::set);
         if(web instanceof NoOpWebSearchClient) {
             var actor=localKnown.isEmpty()?actors.recognize(query,selected):ActorSearchResult.empty();
+            var extra = localKnown.size()<=1 && !initial.status().equals("AMBIGUOUS") && shouldSupplement(actor)
+                ? supplementalCandidates(query,adapter,web,scopedTmdb,actors,actor,policy.maxSearchCalls())
+                : Supplement.EMPTY;
             return new SearchResponse(query,actor.status().equals("UNAVAILABLE")?"PROVIDER_ERROR":initial.status(),
-                actor.status().equals("UNAVAILABLE")?actor.message():initial.message(),initial.results(),List.of(),null,
-                List.of(),actor,new SearchDiagnostics(0,0,tmdbCalls.get(),0,false,0));
+                actor.status().equals("UNAVAILABLE")?actor.message():initial.message(),initial.results(),extra.candidates(),
+                extra.candidates().isEmpty()?problem.get():aiNotice(),extra.trace(),actor,
+                new SearchDiagnostics(0,aiCalls.get(),tmdbCalls.get(),0,false,extra.lookups()));
         }
         SeriesChoices.Selection choice=null;
         if(localKnown.size()!=1 && selected==null) try { choice=SeriesChoices.resolve(query,scopedTmdb,catalog); }
@@ -189,22 +199,34 @@ public final class FallbackIntegration {
                     return accepted;
                 }
                 catch(TmdbAccessException e) { problem.set("影集驗證暫時無法使用。"); throw e; }
-            },(name,candidate) -> actors.participation(candidate,verifier),new AiFallbackAdapter(ai,aiCalls::addAndGet,problem::set));
+            },(name,candidate) -> actors.participation(candidate,verifier),
+            aiAlways ? adapter::optionalSuggestions : adapter);
         // Only C's filtered extensions may cross from this extra web lookup into the response.
         if (broadenScope) ports = ports.withBroadenSearch((term,max) ->
             extensions.mediaFirst(webOnly.search(term,max)));
         var outcome=new FallbackEngine(policy,ports).search(new Request(engineQuery,null,known.isEmpty(),50));
         var actor=actorState.get();
+        // C's worker can reach its deadline just before Gemini's own HTTP timeout fires.
+        boolean aiTimedOut = aiAlways && outcome.status()==Status.TIMEOUT && outcome.aiCalls()>0
+            && outcome.trace().stream().anyMatch(t -> t.stage()==Stage.AI_SUGGEST && t.query().isEmpty());
         var formal=new ArrayList<SearchResult>(); outcome.results().forEach(r -> formal.add(verifier.verifiedResult(r.result())));
         // Self-authored demo documents stay explicitly synthetic, never evidence for a real TV identity.
         initial.results().stream().map(ScoredSearchResult::result).filter(r -> r.source().equals("LOCAL_DEMO")).forEach(formal::add);
         // A provider error must not hide usable local candidates that C could not inspect after an exception.
-        if(outcome.status()==Status.PROVIDER_ERROR || outcome.status()==Status.TIMEOUT)
+        if(outcome.status()==Status.PROVIDER_ERROR || (outcome.status()==Status.TIMEOUT && !aiTimedOut))
             initial.results().stream().map(ScoredSearchResult::result)
                 .filter(r -> verifier.verify(new VerificationQuery(query,query,Stage.ORIGINAL,null),r)).map(verifier::verifiedResult).forEach(formal::add);
         var candidates=outcome.aiCandidates().stream().map(c -> new AiCandidateResult(c.query(),c.label(),c.results().stream().map(row -> new ScoredSearchResult(verifier.verifiedResult(row.result()),row.score())).toList(),
             actor.selectedPersonId()==null?"":c.participation().label())).toList();
-        String message=outcome.message()+(problem.get()==null?"":" "+problem.get());
+        // Count attempts, not billed requests: a timeout or exhausted AI budget must never lead to a retry.
+        var extra = outcome.aiCalls()==0 && outcome.status()!=Status.AMBIGUOUS
+                && outcome.status()!=Status.INTERRUPTED && shouldSupplement(actor)
+            ? supplementalCandidates(engineQuery,adapter,webOnly,scopedTmdb,actors,actor,
+                policy.maxSearchCalls()-outcome.searchCalls())
+            : Supplement.EMPTY;
+        if (!extra.candidates().isEmpty()) candidates = extra.candidates();
+        String message=aiTimedOut ? "AI 建議逾時，已略過且未重試。"
+            : outcome.message()+(problem.get()==null?"":" "+problem.get());
         if(formal.stream().anyMatch(r -> r.source().startsWith("BRAVE") || r.source().startsWith("TAVILY"))) message+=" "+web.resultNotice();
         else if(formal.isEmpty() && candidates.isEmpty() && problem.get()==null)
             message+=" "+(web.sampleQueries().isEmpty()?"本次未取得通過作品驗證的網頁。":web.emptyNotice());
@@ -213,6 +235,12 @@ public final class FallbackIntegration {
             ? new Trace(t.stage(),t.query(),t.verifiedResults(),"[假資料] 離線 AI 候選，仍須搜尋驗證；未呼叫真實 AI 服務。")
             : t.stage()==Stage.AI_SUGGEST && aiCalls.get()==0 && !(ai instanceof FixtureAiSuggester)
             ? new Trace(t.stage(),t.query(),t.verifiedResults(),"未送出 AI 請求（未啟用、無金鑰或額度不足）。") : t).toList());
+        if (!extra.trace().isEmpty()) {
+            traces.removeIf(t -> t.stage()==Stage.AI_SUGGEST);
+            traces.addAll(traces.size()-1, extra.trace()); // before DONE
+        }
+        if (aiTimedOut) traces.replaceAll(t -> t.stage()==Stage.AI_SUGGEST || t.stage()==Stage.DONE
+            ? new Trace(t.stage(),query,t.verifiedResults(),"AI 建議逾時，已略過且未重試。") : t);
         // C's verification port is boolean, so pending (same title, no distinguishing evidence) is reported here.
         var pendingReasons=verifier.pendingReasons();
         pendingReasons.forEach(reason -> traces.add(new Trace(Stage.VERIFY,query,0,"待確認，未列入正式結果："+reason)));
@@ -223,11 +251,71 @@ public final class FallbackIntegration {
             +(problem.get()==null?"":" "+problem.get());
         String status=actor.status().equals("INVALID_SELECTION")?"INVALID_SELECTION"
             :outcome.status()==Status.NO_RESULTS && !formal.isEmpty()?"LOCAL_DEMO_RESULTS":outcome.status().name();
+        if (aiTimedOut) status = formal.isEmpty() ? "NO_RESULTS" : "RESULTS";
         return new SearchResponse(query,status,message,
             new RankingAlgorithm().rank(new ResultMerger().deduplicate(formal),50),candidates,
             candidates.isEmpty()?(outcome.status()==Status.PROVIDER_ERROR?"服務未連接，略過 AI 補救。":null)
-                :(ai instanceof FixtureAiSuggester?"[假資料] 離線 AI 候選，未呼叫真實 AI 服務。":"")
-                    +"AI 推測與正式結果分開顯示；參演狀態以資料來源確認。",traces,actor,
-            new SearchDiagnostics(webCalls.get(),aiCalls.get(),tmdbCalls.get(),hits.get(),false,outcome.searchCalls()),List.of(),List.of(),outOfScope);
+                :aiNotice(),traces,actor,
+            new SearchDiagnostics(webCalls.get(),aiCalls.get(),tmdbCalls.get(),hits.get(),false,
+                outcome.searchCalls()+extra.lookups()),List.of(),List.of(),outOfScope);
+    }
+
+    private String aiNotice() {
+        return (ai instanceof FixtureAiSuggester?"[假資料] 離線 AI 候選，未呼叫真實 AI 服務。":"")
+            +"AI 推測與正式結果分開顯示；參演狀態以資料來源確認。";
+    }
+
+    private boolean shouldSupplement(ActorSearchResult actor) {
+        return aiAlways && ai.enabled() && !actor.status().equals("INVALID_SELECTION")
+            && !actor.status().equals("SEVERAL_ACTORS");
+    }
+
+    private record Supplement(List<AiCandidateResult> candidates, List<Trace> trace, int lookups) {
+        static final Supplement EMPTY = new Supplement(List.of(),List.of(),0);
+    }
+
+    /** Only reached when the normal fallback skipped AI. Never use the original show's ID as evidence. */
+    private Supplement supplementalCandidates(String query, AiFallbackAdapter adapter, WebSearchClient webOnly,
+            TmdbClient scopedTmdb, ActorSearchAdapter actors, ActorSearchResult actor, int remaining) {
+        var trace = new ArrayList<Trace>();
+        int lookups = 0;
+        var terms = AiSuggestions.clean(adapter.optionalSuggestions(processor.normalize(query)),query);
+        trace.add(new Trace(Stage.AI_SUGGEST,query,0,ai instanceof FixtureAiSuggester
+            ? "[假資料] 離線 AI 候選，仍須搜尋驗證；未呼叫真實 AI 服務。"
+            : "已啟用額外 AI 建議；清理後候選 "+terms.size()+" 個。"));
+        var candidates = new ArrayList<AiCandidateResult>();
+        var verifier = new ResultVerifier(catalog,scopedTmdb);
+        var scope = new ScopeFilter();
+        var ranking = new RankingAlgorithm();
+        for (var candidate : terms) {
+            if (lookups >= remaining) break;
+            var term = processor.normalize(candidate);
+            var context = new VerificationQuery(term,term,Stage.VERIFY,null);
+            try {
+                lookups++;
+                // A rejected AI guess must not add unrelated pages to the original query's extensions.
+                var rows = new ArrayList<>(local(term).results().stream().map(ScoredSearchResult::result).toList());
+                rows.addAll(webOnly.search(term,50));
+                var accepted = new ResultMerger().deduplicate(rows).stream().limit(50)
+                    .filter(OutOfScopeCollector::safe)
+                    .filter(r -> scope.evaluate(r).action()!=ScopeFilter.Action.EXCLUDE)
+                    .filter(r -> ranking.score(r)>=policy.minimumScore())
+                    .filter(r -> verifier.verify(context,r))
+                    .map(verifier::verifiedResult).toList();
+                var participation = actor.selectedPersonId()==null || accepted.isEmpty()
+                    ? Participation.NOT_APPLICABLE : actors.participation(candidate,verifier);
+                boolean show = !accepted.isEmpty() && participation!=Participation.REJECTED;
+                trace.add(new Trace(Stage.VERIFY,term,show ? accepted.size() : 0,
+                    show ? "AI 候選已通過重新搜尋驗證。" : "AI 候選未通過驗證。"));
+                if (!show) continue;
+                candidates.add(new AiCandidateResult(candidate,"可能是："+candidate+"（AI 推測）",
+                    ranking.rank(accepted,3),participation.label()));
+                if (accepted.size()>=Math.min(3,policy.requiredResults())) break;
+            } catch (RuntimeException failed) {
+                trace.add(new Trace(Stage.VERIFY,term,0,"AI 候選驗證暫時無法使用，未重試。"));
+                break;
+            }
+        }
+        return new Supplement(List.copyOf(candidates),List.copyOf(trace),lookups);
     }
 }

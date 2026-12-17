@@ -71,7 +71,7 @@ final class OutOfScopeCollector {
             default -> "其他非影集";
         };
     }
-    private static boolean safe(SearchResult row) {
+    static boolean safe(SearchResult row) {
         if(row==null || row.title()==null || row.title().isBlank() || row.url()==null) return false;
         try {
             var url=URI.create(row.url().trim());
