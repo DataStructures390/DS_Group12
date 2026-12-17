@@ -82,7 +82,7 @@ public final class FallbackIntegration {
         if(query.length()>300 || normalized.length()>300) return new SearchResponse(query,"QUERY_TOO_LONG","請使用 300 字以內的查詢。",List.of());
         if(personId!=null && personId<=0) return new SearchResponse(query,"INVALID_PERSON_ID","演員 ID 必須是正整數。",List.of());
         var selection = personId == null ? characterHints.resolve(query, catalog, animationHints)
-            : new CharacterHints.Selection(query, List.of());
+            : new CharacterHints.Selection(query, List.of(), false);
         String effective = selection.query();
         var loaded=snapshots.get(processor.normalize(effective)+"\u0000"+personId,() -> run(effective,personId),response ->
             !Set.of("PROVIDER_ERROR","TIMEOUT","INTERRUPTED","LIMIT_REACHED","INVALID_SELECTION","CATALOG_EXPIRED").contains(response.status()));
@@ -97,7 +97,11 @@ public final class FallbackIntegration {
         String baseMessage=results.isEmpty() && !response.outOfScope().isEmpty() && !response.results().isEmpty()
             ? OutOfScopeCollector.EMPTY_MESSAGE:response.message();
         String message=baseMessage+(loaded.hit()?"（重用尚未到期的搜尋快照，未發出新的網頁請求。）":"");
-        if (!effective.equals(query)) message = "「"+query+"」對應《"+effective+"》的角色，已改用劇名搜尋。"+message;
+        if (!effective.equals(query)) {
+            message = (selection.actor()
+                ? "演員「"+query+"」→《"+effective+"》，已改用劇名搜尋。"
+                : "「"+query+"」對應《"+effective+"》的角色，已改用劇名搜尋。") + message;
+        }
         return new SearchResponse(query,status,message,results,candidates,response.aiNotice(),response.trace(),response.actor(),d,response.seriesCandidates(),response.relatedKeywords(),response.outOfScope(),selection.hints());
     }
 

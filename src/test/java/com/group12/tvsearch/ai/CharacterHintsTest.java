@@ -142,4 +142,57 @@ class CharacterHintsTest {
         service.search("24",10,null,null);
         assertEquals("24",calls.get(0));
     }
+
+    @Test void actorVariantsUseOneVerifiedWorkWithoutFuzzyMatching() throws Exception {
+        var hints = new CharacterHints();
+        var catalog = new ResultVerifier.Catalog();
+        assertTrue(hints.resolve("Bryan Cranston",catalog,true).hints().isEmpty());
+        catalog.add(900001,"絕命毒師");
+        for (String q : List.of("bRyAn CRANSTON","BryanCranston","布萊恩克蘭斯頓",
+                "布萊恩·克蘭斯頓","布萊恩 ・ 克蘭斯頓","布萊恩克雷斯頓")) {
+            var result = hints.resolve(q,catalog,false);
+            assertEquals("絕命毒師",result.query());
+            assertTrue(result.actor());
+            assertEquals(1,result.hints().size());
+            var hint = result.hints().get(0);
+            assertTrue(hint.searched());
+            assertEquals("演員 Bryan Cranston → 絕命毒師",hint.label());
+            assertEquals(CharacterHint.MediaType.LIVE_ACTION,hint.mediaType());
+        }
+        assertTrue(hints.resolve("Bryan Cransto",catalog,true).hints().isEmpty());
+        assertTrue(hints.resolve("老·白",catalog,true).hints().isEmpty());
+        catalog.add(900002,"Bryan Cranston");
+        assertEquals("Bryan Cranston",hints.resolve("Bryan Cranston",catalog,true).query());
+    }
+
+    @Test void actorWithTwoKnownWorksOnlyOffersChoices() throws Exception {
+        var hints = new CharacterHints();
+        var catalog = new ResultVerifier.Catalog();
+        catalog.add(900001,"絕命毒師");
+        catalog.add(900002,"絕命律師");
+        for (String q : List.of("Jonathan Banks","強納森・班克斯")) {
+            var selection = hints.resolve(q,catalog,true);
+            assertEquals(q,selection.query());
+            assertEquals(List.of("絕命毒師","絕命律師"),selection.hints().stream().map(CharacterHint::work).toList());
+            assertTrue(selection.hints().stream().noneMatch(CharacterHint::searched));
+        }
+    }
+
+    @Test void actorLookupSharesTitleCacheWithoutChangingRoleHints() throws Exception {
+        var calls = new CopyOnWriteArrayList<String>();
+        var service = integration((q,n) -> {
+            calls.add(q);
+            return List.of(page("1","Breaking Bad 真人影集"),page("2","Breaking Bad 真人影集"),
+                page("3","Breaking Bad 真人影集"));
+        });
+        var actor = service.search("布萊恩克蘭斯頓",10,null,null);
+        assertTrue(actor.message().contains("演員「布萊恩克蘭斯頓」→《絕命毒師》"));
+        assertEquals(3,actor.results().size());
+        assertEquals(0,actor.diagnostics().aiRequests());
+        assertTrue(service.search("Bryan Cranston",10,null,null).diagnostics().snapshotHit());
+        var role = service.search("老白",10,null,null);
+        assertTrue(role.message().contains("角色"));
+        assertFalse(role.message().contains("演員"));
+        assertEquals(List.of("絕命毒師"),calls);
+    }
 }

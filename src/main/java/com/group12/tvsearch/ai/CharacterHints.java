@@ -7,12 +7,17 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** Exact character matches only. The curated hints never add works to the verification catalog. */
+/** Exact character and actor matches only. The curated hints never add works to the verification catalog. */
 final class CharacterHints {
     private final Map<String,List<Entry>> entries = new HashMap<>();
+    private final Map<String,List<Entry>> actors = new HashMap<>();
     private final QueryProcessor processor = new QueryProcessor();
     private record Entry(String work, MediaType type, String character) {}
-    record Selection(String query, List<CharacterHint> hints) {}
+    record Selection(String query, List<CharacterHint> hints, boolean actor) {}
+
+    private static String actorKey(String normalized) {
+        return normalized.replaceAll("[\\s·・]", "");
+    }
 
     CharacterHints() throws IOException {
         this(new InputStreamReader(Objects.requireNonNull(
@@ -29,14 +34,24 @@ final class CharacterHints {
                 String[] fields = line.split(",", -1);
                 if (fields.length != 6 || Arrays.stream(fields).anyMatch(String::isBlank))
                     throw new IOException("角色提示資料不完整");
-                entries.computeIfAbsent(processor.normalize(fields[0]), key -> new ArrayList<>())
-                    .add(new Entry(fields[1], MediaType.valueOf(fields[2]), fields[3]));
+                String term = processor.normalize(fields[0]);
+                if ("ACTOR".equals(fields[2])) {
+                    actors.computeIfAbsent(actorKey(term), key -> new ArrayList<>())
+                        .add(new Entry(fields[1], MediaType.LIVE_ACTION, fields[3]));
+                } else {
+                    entries.computeIfAbsent(term, key -> new ArrayList<>())
+                        .add(new Entry(fields[1], MediaType.valueOf(fields[2]), fields[3]));
+                }
             }
         }
     }
 
     Selection resolve(String input, ResultVerifier.Catalog catalog, boolean animation) {
-        var matches = entries.getOrDefault(processor.normalize(input), List.of()).stream()
+        String term = processor.normalize(input);
+        var characters = entries.getOrDefault(term, List.of());
+        boolean actor = characters.isEmpty() && actors.containsKey(actorKey(term));
+        var matches = (actor ? actors.getOrDefault(actorKey(term), List.of()) : characters).stream()
+            .filter(e -> !actor || !catalog.ids(e.work()).isEmpty())
             .filter(e -> animation || e.type() != MediaType.ANIMATION).distinct().toList();
         var works = matches.stream().filter(e -> e.type() == MediaType.LIVE_ACTION)
             .map(Entry::work).filter(work -> !catalog.ids(work).isEmpty()).distinct().toList();
@@ -44,7 +59,7 @@ final class CharacterHints {
             ? works.get(0) : input;
         var hints = matches.stream().map(e -> new CharacterHint(e.work(), e.type(), e.character(),
             processor.normalize(query).equals(processor.normalize(e.work())),
-            e.type() == MediaType.ANIMATION ? "動畫（不在收錄範圍）" : "真人影集")).toList();
-        return new Selection(query, hints);
+            actor ? "演員 " + e.character() + " → " + e.work() : e.type() == MediaType.ANIMATION ? "動畫（不在收錄範圍）" : "真人影集")).toList();
+        return new Selection(query, hints, actor);
     }
 }
