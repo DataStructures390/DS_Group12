@@ -81,4 +81,21 @@ class ResultMergerTest {
         different("/demo/documents/Harbor-info", "/demo/documents/harbor-info");
         assertEquals("FTP://Show.EXAMPLE/a", canon("FTP://Show.EXAMPLE/a"));
     }
+
+    @Test void chineseWikiVariantsMergeWithoutRewritingTheWinningLink() {
+        var first = result("https://zh.wikipedia.org/zh-Hant/絕命毒師","[假資料] 繁體");
+        var better = new SearchResult("https://zh.m.wikipedia.org/zh-cn/绝命毒师#cast","[假資料] 简体","","TAVILY",
+            ResultCategory.SERIES_INFORMATION,100,100,100,100);
+        var rows = List.of(first,better,result("https://zh.wikipedia.org/zh-Hans/绝命毒师","[假資料]"),
+            result("https://zh.wikipedia.org/wiki/%E7%B5%95%E5%91%BD%E6%AF%92%E5%B8%AB?variant=zh-tw","[假資料]"));
+        assertEquals(List.of(better),new ResultMerger().deduplicate(rows));
+    }
+
+    @Test void distinctArticlesRevisionsAndOtherSitesAreNotChineseVariants() {
+        var rows = List.of("https://zh.wikipedia.org/wiki/絕命毒師","https://zh.wikipedia.org/wiki/絕命毒師集數列表",
+            "https://zh.wikipedia.org/wiki/絕命毒師?oldid=234","https://en.wikipedia.org/wiki/絕命毒師",
+            "https://wiki.example/zh-hans/绝命毒师","https://wiki.example/zh-hant/絕命毒師")
+            .stream().map(url -> result(url,"[假資料]")).toList();
+        assertEquals(rows,new ResultMerger().deduplicate(rows));
+    }
 }

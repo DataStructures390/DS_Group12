@@ -19,9 +19,10 @@ class CuratedCatalogTest {
     @Test void existingDatabaseMustMatchCatalogWithoutSilentOverwrite() throws Exception {
         Path database = temp.resolve("curated.sqlite");
         var provider = new CuratedSearchProvider(database.toString());
-        assertEquals(5, provider.search("絕命毒師", 10, null).results().size());
-        assertEquals(5, new CuratedSearchProvider(database.toString()).search("絕命毒師", 10, null).results().size());
+        assertEquals(4, provider.search("絕命毒師", 10, null).results().size());
+        assertEquals(4, new CuratedSearchProvider(database.toString()).search("絕命毒師", 10, null).results().size());
         var repo = new SqliteMetadataRepository(database);
+        assertEquals(15,repo.findDocuments().size(), "Display deduplication must not change the stored catalog");
         assertThrows(java.sql.SQLException.class, () -> repo.seedCuratedCatalog(CuratedCatalog.load()));
         repo.saveAlias(new com.group12.tvsearch.model.SeriesAlias(100001, "en", "unreviewed-change", true), "Unreviewed source");
         assertThrows(java.io.IOException.class, () -> new CuratedSearchProvider(database.toString()));

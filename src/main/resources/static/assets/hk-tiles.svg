@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="56" viewBox="0 0 112 56">
+  <defs><linearGradient id="glaze" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".22"/><stop offset=".3" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#526d58" stop-opacity=".025"/></linearGradient></defs>
+  <rect x="1" y="1" width="110" height="54" rx="1" fill="url(#glaze)" stroke="#829488" stroke-opacity=".26"/>
+  <path d="M2 54V2h108" fill="none" stroke="#fffef2" stroke-opacity=".55"/>
+  <path d="M2 55h109V2" fill="none" stroke="#7c9181" stroke-opacity=".12"/>
+</svg>

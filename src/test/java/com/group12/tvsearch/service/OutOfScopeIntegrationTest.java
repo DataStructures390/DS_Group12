@@ -13,6 +13,23 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 class OutOfScopeIntegrationTest {
     @Autowired MockMvc mvc;
+    @Test void characterHintsReachTheCompactUiAndSurviveCategoryChanges() throws Exception {
+        mvc.perform(get("/api/search").param("q","老白"))
+            .andExpect(jsonPath("$.query").value("老白"))
+            .andExpect(jsonPath("$.results.length()",greaterThan(0)))
+            .andExpect(jsonPath("$.characterHints[0].work").value("絕命毒師"))
+            .andExpect(jsonPath("$.characterHints[0].character").value("華特·懷特"))
+            .andExpect(jsonPath("$.characterHints[0].mediaType").value("LIVE_ACTION"))
+            .andExpect(jsonPath("$.characterHints[0].searched").value(true))
+            .andExpect(jsonPath("$.characterHints[0].label").value("真人影集"));
+        mvc.perform(get("/api/search").param("q","老白").param("category","SERIES_INFORMATION"))
+            .andExpect(jsonPath("$.characterHints[0].searched").value(true))
+            .andExpect(jsonPath("$.diagnostics.snapshotHit").value(true));
+        mvc.perform(get("/api/search").param("q","芙莉蓮"))
+            .andExpect(jsonPath("$.results.length()").value(0))
+            .andExpect(jsonPath("$.characterHints[0].label").value("動畫（不在收錄範圍）"))
+            .andExpect(jsonPath("$.characterHints[0].searched").value(false));
+    }
     @Test void animationAndMovieHaveOnlyClearlyMarkedExtensionResults() throws Exception {
         for(String[] sample:new String[][]{{"[假資料] 動畫查詢","動畫"},{"[假資料] 電影查詢","電影"}}) {
             mvc.perform(get("/api/search").param("q",sample[0]))

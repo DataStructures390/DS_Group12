@@ -14,7 +14,7 @@ class SeriesChoicesFlowRegressionTest {
     private final PersonCreditsSource people=new PersonCreditsSource() {
         public List<PersonCandidate> searchPerson(String q) {
             peopleCalls.incrementAndGet();
-            return q.equals("Bryan Cranston") ? List.of(new PersonCandidate(990001,"[假資料] Bryan Cranston",List.of("Bryan Cranston"),"Acting",1)) : List.of();
+            return q.equals("Fixture Performer") ? List.of(new PersonCandidate(990001,"[假資料] Fixture Performer",List.of("Fixture Performer"),"Acting",1)) : List.of();
         }
         public List<TvCredit> tvCredits(long id) {
             return List.of(new TvCredit(990010,"[假資料] Actor Drama","[假資料] Actor Drama",List.of(18),"2020-01-01","[假資料] lead",10));
@@ -42,8 +42,8 @@ class SeriesChoicesFlowRegressionTest {
             q -> { ai.incrementAndGet(); return new AiSuggestionOutcome(List.of(),null,true); },q -> List.of(),
             Optional.empty(),Optional.empty(),null,"unused",300,256,1,2,6,3,45,5,10,60);
     }
-    @Test void bryanCranstonStillUsesActorWorksAfterAnEmptyTvLookup() throws Exception {
-        var r=integration(tmdb("Bryan Cranston",0,Set.of(),true)).search("Bryan Cranston",5,null,null);
+    @Test void unlistedPerformerStillUsesActorWorksAfterAnEmptyTvLookup() throws Exception {
+        var r=integration(tmdb("Fixture Performer",0,Set.of(),true)).search("Fixture Performer",5,null,null);
         assertEquals("ONE_ACTOR",r.actor().status()); assertEquals(990001,r.actor().selectedPersonId());
         assertEquals(3,r.results().size()); assertEquals(0,ai.get()); assertEquals(1,peopleCalls.get());
         assertTrue(r.trace().stream().anyMatch(t -> t.stage().name().equals("ACTOR")));
@@ -64,8 +64,8 @@ class SeriesChoicesFlowRegressionTest {
         }
         assertEquals(2,ai.get());
     }
-    @Test void outOfScopeNamesDoNotPreventBryanCranstonActorRecognition() throws Exception {
-        var r=integration(tmdb("Bryan Cranston",2,Set.of(),true)).search("Bryan Cranston",5,null,null);
+    @Test void outOfScopeNamesDoNotPreventUnlistedActorRecognition() throws Exception {
+        var r=integration(tmdb("Fixture Performer",2,Set.of(),true)).search("Fixture Performer",5,null,null);
         assertEquals("ONE_ACTOR",r.actor().status()); assertEquals(3,r.results().size()); assertEquals(0,ai.get());
     }
     @Test void onlyTheInScopeCandidateCanBecomeTheChosenIdentity() {

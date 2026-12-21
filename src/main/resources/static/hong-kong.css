@@ -1,0 +1,380 @@
+/* Hong Kong cha chaan teng theme. Search behavior and CRT geometry stay in style.css. */
+:root { --paper: #e7dfc8; --ink: #2e4439; --muted: #666b58; --rust: #963e30; --green: #325546; --line: #a5aa87; --cream: #f8f0d8; }
+body { background-color: #bacdbf; background-image: url("/assets/hk-tiles.svg?v=2"), linear-gradient(to bottom, #f2f1e7 0 380px, #bacdbf 380px); background-size: 112px 56px, 100% 100%; }
+body::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px; background: repeating-linear-gradient(90deg, #963e30 0 36px, #fff7df 36px 72px); border-bottom: 2px solid #286556; }
+main { padding-top: 62px; }
+.group-signature { top: 22px; z-index: 3; padding: 5px 10px; background: #fff9e8; color: #263f32; font-size: 13px; font-weight: 700; text-shadow: 0 1px #fff; box-shadow: 0 2px 0 #47614b33; }
+.group-signature strong { font-size: 20px; color: #8d382d; }
+.cinema-heading { margin-bottom: 24px; }
+.club-label { color: #38695a; letter-spacing: .11em; font-size: 10px; }
+.hero-title { font-family: "Songti TC", "Noto Serif TC", Georgia, serif; font-weight: 800; letter-spacing: .08em; }
+.hero-title span { color: #963e30; }
+.cinema-decor { z-index: -1; }
+.hk-street { position: absolute; z-index: 2; top: 22px; left: 20px; right: auto; width: 165px; border: 3px solid #285d4e; border-radius: 5px; background: #fffbea; padding: 13px 12px 11px; transform: none; box-shadow: 4px 5px 0 #30574522; }
+.hk-street > span { font: 800 27px/1.3 "Songti TC", serif; color: #963e30; letter-spacing: .13em; }
+.hk-street small { display: block; font: 8px/2 "Courier New", monospace; letter-spacing: .09em; }
+.hk-street b { position: absolute; right: 9px; bottom: 13px; font: 700 12px monospace; }
+.television { border-color: #244e43; background: repeating-linear-gradient(0deg, #ffffff03 0 1px, transparent 1px 5px), linear-gradient(130deg, #6a7960, #4a604a 60%, #3e5140); box-shadow: inset 0 2px 0 #abc4a2, inset 0 -5px 0 #234e4333, 7px 9px 0 #718f7333; }
+.tv-bezel { background: #ecdfbc; border-color: #ecdfbc; box-shadow: 0 0 0 2px #244e43, inset 0 0 0 2px #8e9d7d; }
+.crt-screen { background: radial-gradient(ellipse at 50% 35%, #f9efd0, #e0dfba 75%, #b6bb95); border-color: #355e46; box-shadow: inset 0 0 25px #426b4333; }
+.screen-topline, .screen-bottomline { color: #486748; }
+.screen-heading { color: #8d382d; text-shadow: 1px 2px 0 #fffbea; letter-spacing: .15em; }
+.screen-heading small { color: #346350; text-shadow: none; }
+.controls { border: 2px solid #3e6e54; border-radius: 9px; background: #fffcf0; padding: 4px 4px 4px 11px; box-shadow: 2px 3px 0 #3c6d4d22; }
+.controls button { background: #963e30; border-color: #7b3029; border-radius: 6px; box-shadow: inset 0 1px 0 #eaa47e88, 0 2px 0 #7b3029; }
+.controls button:hover { background: #953329; }
+input { color: #274f3c; }
+.channel-display { background: #243e34; border-color: #acc4a1; color: #f6c878; }
+.tv-dial { border-color: #e2d5a8; background: repeating-conic-gradient(#73785f 0deg 8deg, #93977a 8deg 16deg); box-shadow: 0 0 0 2px #244e43, 2px 3px 3px #17352955; }
+.tv-dial::after { background: linear-gradient(125deg, #e8dcb7, #a5b296); border-color: #e5dfc5; }
+.tv-dial::before { background: #315748; }
+.dial-label { color: #f2e7bd; }
+.speaker-grille { border-color: #173e32; background: repeating-linear-gradient(0deg, transparent 0 3px, #1d4436 3px 5px); }
+.tv-brand, .tv-brand > span:last-child { color: #f7e9c4; }
+.tv-feet span { background: #254f40; }
+.vhs-deck { background: linear-gradient(#f1e4bb, #dccda7 20%, #e5d6b2 80%, #c1b393); border-color: #66785c; box-shadow: inset 0 2px 0 #fff8de, 4px 5px 0 #718f7333; }
+.cassette-slot { background: #315546; border-color: #536c54; }
+.deck-display { background: #375d49; color: #f9dc98; }
+.deck-keys span { color: #f4eed8; background: #a64436; box-shadow: 1px 2px 0 #7b392d; }
+.vhs-mark { color: #315546; }
+/* Result cards use aged order paper, perforation lines and muted tea-shop inks. */
+.results-masthead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; margin: 0 0 16px; padding: 0 3px; }
+.results-masthead > span { font: 800 24px/1.5 "Songti TC", serif; color: #8d382d; letter-spacing: .06em; }
+.results-masthead small { font: 9px/1.5 "Courier New", monospace; color: #476b55; letter-spacing: .08em; }
+.categories { gap: 8px; border: 0; padding: 4px 3px 12px; margin-bottom: 8px; }
+.categories button { border: 1.5px solid #2f6250; border-radius: 3px; color: #315c49; background: #fff8df; padding: 9px 13px; box-shadow: 0 3px 0 #67836a33; }
+.categories button:last-child { border-right: 1.5px solid #2f6250; }
+.categories button[aria-pressed="true"] { background: #963e30; border-color: #8f332a; color: #fff4cf; border-radius: 3px; }
+.categories button:hover:not([aria-pressed="true"]) { background: #d6e5c7; }
+.result { position: relative; border: 1.5px solid #79a58a; border-left: 7px solid #3d7a60; border-radius: 3px; padding: 24px 26px 19px; margin-bottom: 22px; background: #faf2dc; box-shadow: 4px 5px 0 #42745424; }
+.result::before { content: ""; display: block; height: 5px; margin: -10px 0 13px; background: radial-gradient(circle, #9bb797 1.5px, transparent 2px) left center / 12px 5px repeat-x; opacity: .65; }
+.result::after { content: none; }
+#results > .result:nth-of-type(3n+2) { background: #f5e9d3; border-color: #c99b81; border-left-color: #bf6b4c; box-shadow: 4px 5px 0 #bf6b4c22; }
+#results > .result:nth-of-type(3n) { background: #ecebd6; border-color: #94ad77; border-left-color: #738d48; }
+.result > .meta:first-child { padding-right: 24px; }
+.result .meta { color: #526e59; }
+.result h2 { color: #285b48; font-family: "Songti TC", Georgia, serif; font-size: 22px; }
+.result h2 a { color: #285b48; }
+.result > p:not(.meta) { color: #4e6655; }
+.result details { border-top: 1px dashed #b4bea1; margin-top: 14px; padding-top: 5px; }
+.result summary { color: #994236; font-weight: 600; }
+.rank-compare { gap: 7px; margin-top: 9px; }
+.rank-compare span { border-radius: 5px; padding: 3px 8px; }
+.rank-ours { color: #fff8da; background: #42785c; }
+.rank-original { background: #eee4c7; color: #6d654f; }
+#series-info { border: 1.5px solid #699578; border-left: 7px solid #447d60; border-radius: 3px; background: #e4e1c9; padding: 18px 22px; box-shadow: 3px 4px 0 #42745418; }
+#status { padding: 12px 16px; border: 1px dashed #8aaa85; border-radius: 3px; background: #faf2dcdd; color: #45624c; }
+#status[data-state="error"], #status[data-state="empty"] { background: #f8e2d2; color: #8f392e; border-color: #b96951; }
+.related-keywords { margin: 22px 0; }
+.related-list { gap: 9px; }
+.related-chip { background: #e9dbb2; border: 1px solid #b89d5d; border-radius: 3px; color: #66522d; box-shadow: 0 2px 0 #c4ab7326; }
+.related-chip:hover { background: #f5e09b; }
+.related-count { color: #7c673f; }
+.actor-section { border: 1.5px solid #80a68a; border-radius: 3px; background: #e0e4cc; }
+.actor-choice, .retry-button, #results > button, #site-ranking-button { border: 1.5px solid #46795a; border-radius: 3px; background: #fff3c9; color: #355b40; box-shadow: 0 3px 0 #46795a22; }
+.ai-candidates { border-top: 2px dashed #b98e53; padding: 18px 16px 8px; background: #f9edc999; border-radius: 3px; }
+.ai-candidates .ai-label { color: #895623; }
+.out-of-scope { border-top: 2px dashed #b07d64; background: #f3e5d499; padding: 18px 16px 8px; border-radius: 3px; }
+.out-of-scope-item { background: #f9ead8; border-left-color: #ac6d4e; }
+.out-of-scope-group { border-left-color: #c49372; }
+.media-badge { border-radius: 3px; }
+.work-card { background: #fff8e8; border-color: #c0a981; border-radius: 3px; }
+.site-card { border: 1.5px solid #7d9e80; border-radius: 3px; background: #f6f3db; box-shadow: 3px 4px 0 #42745418; }
+.site-children { border-left-color: #9bb88d; }
+footer { color: #40614b; }
+.footer-home { font-family: "Courier New", monospace; font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+@media (max-width: 1100px) {
+  .hk-street { width: 135px; padding: 9px 10px; }
+  .hk-street > span { font-size: 21px; }
+  .hk-street small { font-size: 6px; }
+  .hk-street b { display: none; }
+}
+@media (max-width: 940px) {
+  .hk-street { left: 12px; top: 17px; width: 125px; }
+}
+@media (max-width: 740px) {
+  main { padding-top: 68px; }
+  .group-signature { top: 25px; }
+  .club-label { font-size: 8px; }
+  .hero-title { font-size: 26px; }
+  .results-masthead > span { font-size: 21px; }
+  .results-masthead small { font-size: 8px; }
+  .result { padding: 20px 17px 16px; border-radius: 3px; }
+  .result h2 { font-size: 20px; }
+  .result::after { right: 14px; top: 24px; width: 14px; height: 14px; }
+  .television { box-shadow: inset 0 2px 0 #abc4a2, inset 0 -4px 0 #234e4333, 4px 6px 0 #718f7333; }
+  .categories { gap: 7px; }
+  .categories button { padding-inline: 12px; }
+  .ai-candidates, .out-of-scope { padding-inline: 10px; }
+}
+
+/* Plain glazed tiles and a wood-cabinet Hong Kong television. */
+.television { padding: 18px 17px 11px; border: 3px solid #51402d; border-radius: 13px 13px 9px 9px; background: repeating-linear-gradient(0deg, #2a160c13 0 1px, transparent 1px 5px), linear-gradient(100deg, #876443, #a27b51 42%, #705136); box-shadow: inset 0 2px 0 #d7b585, inset 0 -4px 0 #3d2f2444, 7px 9px 0 #22473633; }
+.tv-bezel { border-color: #d8c8a5; background: #d8c8a5; box-shadow: 0 0 0 2px #473e2e, inset 0 0 0 2px #9a9d7d; }
+.crt-screen { background: radial-gradient(ellipse at 50% 40%, #f7f4df, #d8e3c6 75%, #a0b599); border-color: #2f4b38; }
+.tv-panel { padding: 10px 7px 8px; border: 1px solid #9b8e6b; border-radius: 3px; background: linear-gradient(90deg, #d3c39d, #eee0b7 50%, #cfbf98); box-shadow: inset 1px 0 1px #ffffff66; }
+.channel-display { font-size: 20px; border: 2px solid #7d805e; color: #e3b580; background: #334a37; }
+.hk-tv-label { margin-top: 8px; padding: 3px 5px; border: 1px solid #9d4133; color: #943b2e; font: 800 10px/1.2 "Songti TC", serif; letter-spacing: .08em; }
+.dial-label { color: #5b5940; font-size: 5px; margin: 6px 0 4px; }
+.tv-dial { width: 36px; height: 36px; border-width: 3px; border-color: #b6ad84; background: repeating-conic-gradient(#405a45 0deg 8deg, #5c7054 8deg 16deg); box-shadow: 0 0 0 1px #526049, 1px 2px 2px #2e382f44; }
+.tv-dial::after { background: linear-gradient(125deg, #596f52, #283f30); border-color: #9baf85; }
+.tv-dial::before { left: 12px; height: 12px; background: #f5e9bc; }
+.volume-dial { width: 30px; height: 30px; }
+.volume-dial::before { left: 9px; height: 10px; }
+.speaker-grille { min-height: 20px; margin-top: 10px; background: repeating-linear-gradient(0deg, transparent 0 3px, #536246 3px 5px); border-color: #647353; }
+.tv-brand { padding-top: 10px; }
+/* The ticket shape is visual only: the content remains verified TV-series web results. */
+.ticket-result { --ticket-ink: #355d48; --ticket-paper: #f8f0d8; display: grid; grid-template-columns: minmax(0,1fr) 112px; padding: 0; border: 0; border-radius: 4px; background: var(--ticket-paper); box-shadow: none; overflow: visible; -webkit-mask: radial-gradient(circle 11px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle 11px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat; }
+.ticket-result::before, .ticket-result::after { content: none; }
+#results > .ticket-result:nth-of-type(3n+2) { --ticket-ink: #903e32; --ticket-paper: #f4e5d3; border: 0; background: var(--ticket-paper); box-shadow: none; }
+#results > .ticket-result:nth-of-type(3n) { --ticket-ink: #486745; --ticket-paper: #e7ebd8; border: 0; background: var(--ticket-paper); box-shadow: none; }
+.ticket-main { min-width: 0; padding: 23px 28px 19px; border: 1.5px solid var(--ticket-ink); border-right: 0; border-radius: 4px 0 0 4px; position: relative; }
+.ticket-main::before { content: ""; display: block; height: 4px; margin: -10px 0 13px; border-block: 1px solid var(--ticket-ink); opacity: .45; }
+.ticket-main > .meta { color: var(--ticket-ink); }
+.ticket-main h2, .ticket-main h2 a { color: var(--ticket-ink); font: 800 22px/1.5 "Songti TC", Georgia, serif; }
+.ticket-main > p:not(.meta) { font-size: 14px; line-height: 1.8; margin: 0; color: #58624d; }
+.ticket-stub { min-width: 0; border: 1.5px solid var(--ticket-ink); border-left: 2px dashed #9a9e7c; border-radius: 0 4px 4px 0; padding: 21px 8px 18px; display: flex; flex-direction: column; justify-content: center; align-items: center; color: var(--ticket-ink); background: #355d4808; }
+.ticket-stub-label { font: 800 17px/1.5 "Songti TC", serif; letter-spacing: .13em; writing-mode: vertical-rl; }
+.ticket-number { font: 700 27px/1.3 "Courier New", monospace; margin: 12px 0 9px; }
+.ticket-stub-brand { font: 7px/1.5 "Courier New", monospace; letter-spacing: .03em; }
+.ticket-barcode { width: 66px; height: 22px; margin-top: 9px; background: repeating-linear-gradient(90deg, var(--ticket-ink) 0 1px, transparent 1px 3px, var(--ticket-ink) 3px 6px, transparent 6px 8px, var(--ticket-ink) 8px 10px, transparent 10px 13px); opacity: .65; }
+.ticket-main .rank-ours { background: var(--ticket-ink); }
+.ticket-main details { border-color: #adb090; }
+.has-searched .search-content { background: #f2f4e8e8; padding: 23px 25px 8px; border: 1px solid #8fa38c; box-shadow: 0 6px 24px #1c49341a; }
+.cinema-heading { padding: 8px 12px; background: #f3f5e8e8; border-block: 1px solid #8fa38c; }
+/* Letterpress-inspired ticket stock: inset rules, corner ornaments and paper fibres. */
+.ticket-result { background-image: url('/assets/ticket-paper.svg'), linear-gradient(110deg, #9a703018, transparent 22%, #fff9df55 55%, #97723412); }
+#results > .ticket-result:nth-of-type(n) { background-image: url('/assets/ticket-paper.svg'), linear-gradient(110deg, #9a703018, transparent 22%, #fff9df55 55%, #97723412); }
+.ticket-main { padding: 19px 28px 13px; border-width: 2px; }
+.ticket-main::before { position: absolute; inset: 7px 7px 7px 7px; height: auto; margin: 0; border: 1px solid var(--ticket-ink); opacity: .35; pointer-events: none; background: radial-gradient(circle at 0 0, transparent 5px, var(--ticket-ink) 5px 6px, transparent 6px) top left / 18px 18px no-repeat, radial-gradient(circle at 0 100%, transparent 5px, var(--ticket-ink) 5px 6px, transparent 6px) bottom left / 18px 18px no-repeat; }
+.ticket-letterhead { display: flex; align-items: center; gap: 9px; padding-bottom: 9px; margin-bottom: 13px; border-bottom: 3px double var(--ticket-ink); color: var(--ticket-ink); font: 700 13px/1.5 "Songti TC", serif; letter-spacing: .16em; }
+.ticket-rosette { font-size: 24px; line-height: 1; }
+.ticket-edition { margin-left: auto; font: 9px/1.5 "Courier New", monospace; letter-spacing: .06em; }
+.ticket-main h2 { margin-top: 13px; margin-bottom: 10px; }
+.ticket-main .rank-compare span { border-radius: 0; padding: 2px 7px; font: 11px/1.6 "Courier New", sans-serif; border: 1px solid var(--ticket-ink); }
+.ticket-main .rank-original { background: transparent; color: var(--ticket-ink); border-style: dashed !important; }
+.ticket-main > .meta { font-size: 11px; }
+.ticket-imprint { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 7px; border-top: 3px double #978b6c66; color: var(--ticket-ink); font: 9px/1.6 "Courier New", serif; letter-spacing: .1em; opacity: .8; }
+.ticket-stub { position: relative; border-width: 2px; border-left-width: 2px; background: repeating-linear-gradient(135deg, transparent 0 5px, #6b674308 5px 6px); }
+.ticket-stub::before { content: ""; position: absolute; inset: 7px; border: 1px solid var(--ticket-ink); opacity: .3; pointer-events: none; }
+.ticket-stub-flower { font-size: 21px; line-height: 1; margin-bottom: 13px; }
+.ticket-stub-label { font-size: 15px; letter-spacing: .22em; }
+.ticket-number { font-size: 30px; font-weight: 400; letter-spacing: .05em; }
+.ticket-barcode { height: 15px; }
+@media (max-width: 740px) {
+  .television { padding: 11px 10px 8px; border-width: 2px; box-shadow: inset 0 2px 0 #d7b585, inset 0 -3px 0 #3d2f2444, 4px 6px 0 #22473633; }
+  .tv-panel { padding: 7px 3px 5px; }
+  .hk-tv-label { font-size: 9px; margin-top: 9px; padding: 3px; }
+  .tv-dial { width: 31px; height: 31px; }
+  .tv-dial::before { left: 10px; height: 10px; }
+  .volume-dial { width: 27px; height: 27px; }
+  .volume-dial::before { left: 8px; }
+  .has-searched .search-content { padding: 16px 10px 6px; }
+  .ticket-result { grid-template-columns: minmax(0,1fr) 64px; padding: 0; }
+  .ticket-main { padding: 20px 18px 14px; }
+  .ticket-letterhead { font-size: 11px; letter-spacing: .04em; gap: 5px; }
+  .ticket-edition { display: none; }
+  .ticket-imprint { font-size: 8px; letter-spacing: 0; flex-wrap: wrap; }
+  .ticket-stub-flower { font-size: 17px; margin-bottom: 10px; }
+  .ticket-main h2, .ticket-main h2 a { font-size: 19px; }
+  .ticket-stub { padding: 15px 4px; }
+  .ticket-stub-label { font-size: 14px; }
+  .ticket-number { font-size: 23px; }
+  .ticket-stub-brand { font-size: 5px; }
+  .ticket-barcode { width: 41px; height: 18px; }
+}
+@media (max-width: 430px) {
+  .television { grid-template-columns: minmax(0,1fr) 39px; gap: 7px; padding: 10px 8px 7px; }
+  .channel-display { font-size: 16px; padding: 1px 3px; }
+  .hk-tv-label { font-size: 8px; }
+  .speaker-grille { margin-top: 10px; }
+}
+
+/* Home furniture supports the deck and vase on one continuous wooden top. */
+.tv-cabinet { position: relative; display: grid; grid-template-columns: 1fr .85fr 1fr; gap: 10px; padding: 19px 17px 13px; height: 265px; border: 3px solid #4c3527; border-top: 0; background: repeating-linear-gradient(0deg, #40271118 0 1px, transparent 1px 5px), linear-gradient(90deg, #805936, #ac8151 50%, #785134); box-shadow: inset 0 -5px #392d2533, 5px 5px 0 #314e3826; }
+.tv-cabinet::before { content: ""; position: absolute; top: -7px; left: -9px; right: -9px; height: 12px; border: 2px solid #513928; background: linear-gradient(#c49a64, #a57b4e 45%, #704b30 46%); border-radius: 3px; box-shadow: 0 3px 0 #372c2533; }
+.cabinet-door { position: relative; border: 3px solid #64432d; background: repeating-linear-gradient(90deg, #573b2733 0 2px, transparent 2px 7px), #987044; box-shadow: inset 0 0 0 2px #b78a55; }
+.cabinet-door i { position: absolute; right: 9px; top: 34%; height: 23px; width: 5px; border: 1px solid #695332; border-radius: 3px; background: linear-gradient(90deg, #8d7242, #e1c78d, #927c49); box-shadow: 1px 2px 0 #37261955; }
+.cabinet-door:last-child i { right: auto; left: 9px; }
+.cabinet-shelf { display: flex; flex-direction: column; justify-content: space-evenly; padding: 3px 9px; border: 3px solid #63452e; background: #493b2e; box-shadow: inset 0 4px 6px #211c1655; }
+.cabinet-shelf span { height: 17px; border-left: 9px solid #ba9c70; background: repeating-linear-gradient(0deg, #d0b084 0 1px, #3a4336 1px 5px); box-shadow: 0 3px 0 #201d18; }
+.cabinet-shelf span:last-child { width: 82%; border-left-color: #a66a4f; }
+.cabinet-feet { display: flex; justify-content: space-between; padding: 0 26px; height: 18px; }
+.cabinet-feet span { width: 19px; background: #513c2b; transform: skew(-6deg); border-radius: 0 0 2px 2px; }
+.cabinet-feet span:last-child { transform: skew(6deg); }
+body:not(.has-searched) .shelf-shadow { display: none; }
+.has-searched .home-furniture { display: none; }
+.result-tv-sign { display: none; }
+.result-tv-sign::before { content: ""; position: absolute; inset: 5px; border: 1px solid currentColor; opacity: .4; pointer-events: none; }
+.has-searched .result-tv-sign-right { background: #fff4d9; color: #943f30; border-color: #943f30; outline-color: #d4c197; }
+.result-tv-sign > span { writing-mode: vertical-rl; font: 800 34px/1.6 "Songti TC", serif; letter-spacing: .22em; margin: 14px 0 9px; }
+.result-tv-sign small { font: 7px/1.6 "Courier New", monospace; letter-spacing: .05em; }
+.result-tv-sign i { font: normal 10px/1.6 "Songti TC", serif; letter-spacing: .15em; border-top: 1px solid currentColor; padding-top: 8px; }
+
+@media (max-width: 940px) {
+  .result-tv-sign > span { font-size: 18px; margin: 5px 0; letter-spacing: .12em; }
+  .result-tv-sign small, .result-tv-sign i { display: none; }
+  .has-searched .television { z-index: 1; }
+}
+@media (max-width: 740px) {
+  .group-signature { top: 17px; font-size: 11px; padding: 3px 8px; }
+  .group-signature strong { font-size: 17px; }
+  .tv-cabinet { height: 180px; gap: 6px; padding: 14px 9px 9px; }
+  .cabinet-door { border-width: 2px; }
+  .cabinet-door i { height: 17px; right: 5px; }
+  .cabinet-door:last-child i { left: 5px; }
+  .cabinet-feet { height: 13px; padding-inline: 18px; }
+  .cabinet-feet span { width: 14px; }
+  .result-tv-sign > span { font-size: 15px; margin: 0; }
+  .has-searched .entertainment-center { text-align: center; }
+}
+
+
+/* Dai pai dong sign: enamel panels, hand-painted lettering and warm marquee bulbs. */
+.cinema-heading { width: min(780px, 100%); margin: 0 auto 30px; padding: 17px; border: 3px solid #394b3b; outline: 2px solid #c5ad7a; background: #314737; box-shadow: inset 0 0 0 2px #ad9570, 5px 7px 0 #263e302e; transform: none; }
+.cinema-heading::before, .cinema-heading::after { content: ""; position: absolute; left: 8px; right: 8px; height: 8px; background: radial-gradient(circle, #fff1b9 0 2px, #e7b76c 2px 3px, transparent 3.5px) center / 22px 8px repeat-x; filter: drop-shadow(0 0 2px #edcb8877); }
+.cinema-heading::before { top: 4px; }
+.cinema-heading::after { bottom: 4px; }
+.stall-topline { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 13px; background: #963d2f; border: 1px solid #e8c7a0; color: #fff0c9; font: 800 11px/1.5 "Songti TC", serif; letter-spacing: .18em; }
+.stall-topline small { font: 10px/1.5 "Courier New", monospace; letter-spacing: .17em; }
+.stall-sign-face { display: grid; grid-template-columns: 42px minmax(0,1fr) 42px; align-items: stretch; gap: 5px; margin: 5px 0; }
+.stall-side { display: flex; align-items: center; justify-content: center; padding: 9px 5px; writing-mode: vertical-rl; border: 2px solid #d6bc86; background: #1e5146; color: #f8e5b4; font: 800 17px/1.5 "Songti TC", serif; letter-spacing: .25em; }
+.cinema-heading .hero-title { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: center; margin: 0; padding: 9px 7px; border: 3px solid #8e3e30; outline: 1px solid #d5b882; outline-offset: -6px; background: repeating-linear-gradient(0deg, #97743f05 0 1px, transparent 1px 4px), #fff0cb; font: 900 64px/1.5 "Songti TC", "Noto Serif TC", serif; letter-spacing: 0; color: #a73c2c; text-shadow: 1px 1px #fff5dd, 2px 3px #38644c66; }
+.cinema-heading .hero-title span { color: inherit; }
+.cinema-heading .hero-title span + span { border-left: 1px solid #a6402d33; }
+.stall-footnote { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; padding: 4px 11px; background: #eee0b7; border: 1px solid #beaa7c; color: #365344; font: 700 10px/1.6 "Songti TC", serif; letter-spacing: .1em; }
+.screen-heading { font: italic 800 clamp(24px, 4.2vw, 40px)/1.4 Georgia, serif; letter-spacing: -.04em; color: #305440; text-shadow: 1px 2px 0 #fffbea; }
+.screen-heading span { color: #8d382d; }
+@media (max-width: 600px) {
+  .cinema-heading { padding: 13px; margin-bottom: 24px; }
+  .stall-topline { padding: 4px 7px; font-size: 8px; letter-spacing: .05em; }
+  .stall-topline small { font-size: 8px; letter-spacing: .05em; }
+  .stall-sign-face { grid-template-columns: 29px minmax(0,1fr) 29px; gap: 4px; }
+  .stall-side { font-size: 12px; padding: 6px 2px; }
+  .cinema-heading .hero-title { font-size: clamp(30px, 8vw, 46px); padding: 6px 4px; }
+  .stall-footnote { font-size: 8px; padding: 3px 6px; letter-spacing: 0; }
+}
+
+.has-searched > .hk-street { display: none; }
+
+
+@media (min-width: 601px) and (max-width: 940px) {
+  .cinema-heading .hero-title { font-size: 56px; }
+}
+@media (max-width: 430px) {
+  .hk-street { left: 8px; width: 115px; padding: 7px 8px; }
+  .hk-street > span { font-size: 19px; }
+}
+
+#results > button.view-toggle { color: #285b48; background: #faf2dc; border-radius: 22px; box-shadow: none; }
+#results > .view-toggle:hover, .character-option button:disabled { color: #fff8da; background: #285b48; }
+.character-option small, #results .compact-result > .meta { color: #475f50; }
+/* Override alternating card colors without affecting ticket stock. */
+#results .result.compact-result:nth-of-type(n) {
+  background: #faf7eecf;
+  padding-inline: 14px;
+  border-bottom-color: #a8b69a;
+  box-shadow: none;
+}
+#results > .view-toggle { margin-bottom: 8px; }
+
+/* One bounded scene replaces negative offsets and viewport-height-dependent sizing. */
+body { min-height: 100svh; }
+main { padding-top: 126px; }
+body:not(.has-searched) main { display: block; align-content: start; }
+.search-area { width: min(940px, 100%); }
+.entertainment-center { --tv-width: min(620px, calc(100% - 260px)); width: 100%; margin-inline: auto; }
+.television, .tv-feet { width: var(--tv-width); margin-inline: auto; }
+.vhs-deck { width: calc(var(--tv-width) - 28px); margin-inline: auto; }
+.home-furniture { position: relative; width: 100%; margin: 0; }
+.home-furniture .hk-vase { position: absolute; right: 14px; bottom: calc(100% - 2px); width: clamp(68px, 11vw, 128px); height: auto; pointer-events: none; user-select: none; filter: drop-shadow(2px 2px 0 #244b351a); }
+.home-furniture .hk-vase-left { left: 14px; right: auto; transform: scaleX(-1); }
+.tv-cabinet { height: clamp(180px, 28vw, 265px); }
+.has-searched main { padding-top: 84px; }
+.has-searched .result-tv-sign { position: absolute; display: flex; flex-direction: column; align-items: center; top: 70px; width: clamp(76px, 9vw, 104px); padding: 17px 10px; border: 3px solid #d8bc83; outline: 2px solid #3d5845; background: #2f4b3c; color: #f7e7bb; box-shadow: 5px 6px 0 #273b2e26; }
+.result-tv-sign-left { left: 12px; transform: rotate(-3deg); }
+.result-tv-sign-right { right: 12px; transform: rotate(3deg); }
+.has-searched .result-tv-sign-right { background: #fff4d9; color: #943f30; border-color: #943f30; }
+.result-tv-sign > span { font-size: clamp(22px, 3vw, 34px); }
+.ticket-letterhead { flex-wrap: wrap; }
+.ticket-letterhead > span { min-width: 0; overflow-wrap: anywhere; }
+.ticket-main h2, .ticket-main h2 a, .screen-heading { overflow-wrap: anywhere; }
+@media (min-width: 741px) and (max-width: 980px) {
+  .screen-heading { font-size: 30px; }
+}
+@media (max-width: 740px) {
+  main { padding-top: 110px; padding-inline: 20px; }
+  .entertainment-center { --tv-width: 100%; }
+  .vhs-deck { width: calc(100% - 16px); }
+  .home-furniture .hk-vase { width: 46px; right: 3px; }
+  .home-furniture .hk-vase-left { left: 3px; right: auto; }
+  .cinema-heading .hero-title { font-size: clamp(30px, 7vw, 50px); }
+  .screen-heading { font-size: clamp(24px, 6.8vw, 36px); }
+  .has-searched .result-tv-sign { position: relative; top: auto; left: auto; right: auto; display: inline-flex; width: auto; padding: 7px 12px; margin: 6px 4px 5px; transform: none; vertical-align: top; }
+  .result-tv-sign > span { font-size: 15px; margin: 0; }
+  .has-searched .search-content { padding-inline: 10px; }
+}
+@media (max-width: 430px) {
+  main { padding-inline: 16px; }
+  .tv-cabinet::before { left: -5px; right: -5px; }
+  .ticket-result { grid-template-columns: minmax(0, 1fr) 52px; }
+  .ticket-main { padding-inline: 15px; }
+  .ticket-stub-brand { font-size: 5px; }
+  .ticket-barcode { width: 33px; }
+}
+
+/* A fixed 940px composition is scaled as one piece by scene.js at every width. */
+.scene-viewport { position: relative; width: 100%; }
+.scene-viewport[data-scaled] .entertainment-center { position: absolute; top: 0; left: 0; }
+.scene-viewport .entertainment-center { width: 940px; margin: 0; transform: scale(var(--scene-scale, 1)); transform-origin: top left; text-align: left; }
+.scene-viewport .television { width: 620px; margin-inline: auto; grid-template-columns: minmax(0, 1fr) 68px; column-gap: 15px; row-gap: 0; padding: 18px 17px 11px; border-width: 3px; border-radius: 13px 13px 9px 9px; box-shadow: inset 0 2px 0 #d7b585, inset 0 -4px 0 #3d2f2444, 7px 9px 0 #22473633; }
+.scene-viewport .tv-bezel { border-width: 9px; border-radius: 36px / 28px; }
+.scene-viewport .crt-screen { aspect-ratio: 4 / 3; min-height: 0; padding: 15px 20px 11px; border-radius: 27px / 21px; }
+.scene-viewport .screen-topline { font-size: 9px; }
+.scene-viewport .screen-content { padding: 19px 0; }
+.scene-viewport .screen-heading { font-size: 40px; margin-bottom: 24px; }
+.scene-viewport .controls { gap: 6px; padding: 4px 4px 4px 11px; }
+.scene-viewport .controls svg { display: block; }
+.scene-viewport input { font-size: 18px; }
+.scene-viewport input::placeholder { font-size: 13px; }
+.scene-viewport .controls button { padding: 0 13px; font-size: 12px; }
+.scene-viewport .controls button span { font-size: 9px; margin-right: 4px; }
+.scene-viewport .screen-bottomline { font-size: 6px; }
+.scene-viewport .tv-panel { padding: 10px 7px 8px; }
+.scene-viewport .channel-display { font-size: 20px; padding: 2px 7px; }
+.scene-viewport .hk-tv-label { font-size: 10px; margin-top: 8px; padding: 3px 5px; }
+.scene-viewport .dial-label { font-size: 5px; margin: 6px 0 4px; }
+.scene-viewport .tv-dial { width: 36px; height: 36px; }
+.scene-viewport .tv-dial::before { left: 12px; top: 3px; height: 12px; transform-origin: center 15px; }
+.scene-viewport .volume-dial { width: 30px; height: 30px; }
+.scene-viewport .volume-dial::before { left: 9px; height: 10px; }
+.scene-viewport .speaker-grille { margin-top: 10px; }
+.scene-viewport .tv-brand { padding-top: 10px; font-size: 11px; }
+.scene-viewport .tv-brand small { font-size: 5px; }
+.scene-viewport .tv-brand > span:last-child { font-size: 6px; }
+.scene-viewport .tv-feet { width: 620px; margin-inline: auto; height: 12px; padding-inline: 39px; }
+.scene-viewport .tv-feet span { width: 33px; height: 12px; }
+.scene-viewport .vhs-deck { width: 592px; height: 85px; margin-inline: auto; grid-template-columns: 1fr 122px; gap: 25px; padding: 15px 20px 24px; }
+.scene-viewport .cassette-slot { height: 34px; padding-inline: 7px; }
+.scene-viewport .tape-reel { flex-basis: 20px; height: 20px; border-width: 4px; }
+.scene-viewport .tape-label { font-size: 7px; }
+.scene-viewport .tape-label small { font-size: 5px; }
+.scene-viewport .deck-display { font-size: 9px; }
+.scene-viewport .deck-keys { gap: 4px; }
+.scene-viewport .deck-keys span { font-size: 7px; line-height: 14px; }
+.scene-viewport .vhs-mark { left: 21px; font-size: 11px; }
+.scene-viewport .home-furniture { width: 940px; margin: 0; }
+.scene-viewport .hk-vase { width: 128px; right: 14px; }
+.scene-viewport .hk-vase-left { left: 14px; right: auto; }
+.scene-viewport .tv-cabinet { height: 265px; gap: 10px; padding: 19px 17px 13px; }
+.scene-viewport .tv-cabinet::before { left: -9px; right: -9px; }
+.scene-viewport .cabinet-door { border-width: 3px; }
+.scene-viewport .cabinet-door i { height: 23px; right: 9px; }
+.scene-viewport .cabinet-door:last-child i { left: 9px; right: auto; }
+.scene-viewport .cabinet-feet { height: 18px; padding-inline: 26px; }
+.scene-viewport .cabinet-feet span { width: 19px; }
+.has-searched .scene-viewport .result-tv-sign { position: absolute; top: 70px; width: 104px; padding: 17px 10px; margin: 0; vertical-align: baseline; }
+.scene-viewport .result-tv-sign-left { left: 12px; right: auto; transform: rotate(-3deg); }
+.scene-viewport .result-tv-sign-right { right: 12px; left: auto; transform: rotate(3deg); }
+.scene-viewport .result-tv-sign > span { font-size: 34px; margin: 14px 0 9px; letter-spacing: .22em; }
+.scene-viewport .result-tv-sign small, .scene-viewport .result-tv-sign i { display: block; }

@@ -7,7 +7,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 class FallbackIntegrationTest {
-    @Test void allStagesShareSixLogicalSearchesAndOneAiCall() throws Exception {
+    @Test void ordinaryStagesShareSixLogicalSearchesAndOneAiCall() throws Exception {
         var calls=new AtomicInteger(); var aiCalls=new AtomicInteger();
         var source=new FixturePersonCreditsSource();
         var integration=new FallbackIntegration((q,n) -> {
@@ -15,6 +15,7 @@ class FallbackIntegrationTest {
         },new NoOpTmdbClient(),source,new ActorRecognizer(source,q -> false),new ActorSeriesFinder(source),
             q -> { aiCalls.incrementAndGet(); return new AiSuggestionOutcome(List.of("Breaking Bad","Dark","Stranger Things"),null,true); },
             q -> List.of("[假資料] alias"),Optional.empty(),Optional.empty(),null,"unused",0,256,1,2,6,3,45,5,10,60);
+        integration.configureHints(false,true);
         var response=integration.search("[假資料] unknown",10,null,null);
         assertEquals("LIMIT_REACHED",response.status());
         assertEquals(6,calls.get()); assertEquals(6,response.diagnostics().logicalSearches());
@@ -34,7 +35,8 @@ class FallbackIntegrationTest {
             new ActorSeriesFinder(source),new NoOpAiSuggester(),q -> List.of(),Optional.empty(),
             Optional.of(new CuratedSearchProvider(temporary.resolve("curated.sqlite").toString())),null,"unused",300,256,1,2,6,3,45,5,10,60);
         var first=integration.search("Breaking Bad",10,null,null);
-        assertEquals("PROVIDER_ERROR",first.status()); assertEquals(5,first.results().size());
+        assertEquals("PROVIDER_ERROR",first.status()); assertEquals(4,first.results().size());
+        assertEquals(1,first.results().stream().filter(r -> r.result().url().startsWith("https://zh.wikipedia.org/")).count());
         assertTrue(first.message().contains("網頁搜尋額度已用完"));
         var second=integration.search("Breaking Bad",10,null,null);
         assertFalse(second.diagnostics().snapshotHit()); assertEquals(2,calls.get());

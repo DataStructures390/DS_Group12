@@ -45,7 +45,7 @@ class OutOfScopeCollectorTest {
         var out=collector.results(List.of(rows.get(0)),List.of(ai));
         assertEquals(5,out.size()); assertTrue(out.stream().noneMatch(r -> r.url().endsWith("p0") || r.url().endsWith("p1")));
     }
-    @Test void onlyExistingFallbackSearchesAreUsedAndSnapshotAddsNoCalls() throws Exception {
+    @Test void disabledBroadeningUsesOnlyExistingSearchesAndSnapshotAddsNoCalls() throws Exception {
         var calls=new AtomicInteger();
         WebSearchClient web=new WebSearchClient() {
             public List<SearchResult> search(String q,int n) { return List.of(); }
@@ -56,6 +56,7 @@ class OutOfScopeCollectorTest {
         var people=new TmdbConfiguration().personCreditsSource(new NoOpTmdbClient(),"none");
         var integration=new FallbackIntegration(web,new NoOpTmdbClient(),people,new ActorRecognizer(people,q -> false),
             new ActorSeriesFinder(people),new NoOpAiSuggester(),q -> List.of(),Optional.empty(),Optional.empty(),null,"unused",300,256,1,2,6,3,45,5,10,60);
+        integration.configureHints(false,true);
         var first=integration.search("[假資料] unknown",10,null,null);
         assertTrue(first.results().isEmpty()); assertEquals(1,first.outOfScope().size());
         assertEquals(3,calls.get()); assertEquals(3,first.diagnostics().logicalSearches());
@@ -79,5 +80,16 @@ class OutOfScopeCollectorTest {
         var response=new com.group12.tvsearch.service.SearchResponse("q","NO_RESULTS","[假資料]",List.of());
         assertTrue(response.outOfScope().isEmpty());
         assertThrows(UnsupportedOperationException.class,()->response.outOfScope().add(new OutOfScopeResult("[假資料]","https://extension.example/","","動畫","FIXTURE")));
+    }
+
+    @Test void chineseWikiVariantsDoNotRepeatWithinOrAcrossSections() {
+        var collector = new OutOfScopeCollector();
+        var variants = List.of("https://zh.wikipedia.org/zh-hans/绝命毒师","https://zh.wikipedia.org/zh-tw/絕命毒師")
+            .stream().map(url -> new SearchResult(url,"[假資料] 絕命毒師","","TAVILY",
+                ResultCategory.SERIES_INFORMATION,0,0,0,0)).toList();
+        collector.fetched(variants);
+        variants.forEach(collector::unverified);
+        assertEquals(1,collector.results(List.of(),List.of()).size());
+        assertTrue(collector.results(List.of(variants.get(0)),List.of()).isEmpty());
     }
 }
